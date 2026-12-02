@@ -47,6 +47,12 @@ app.use('/api/auth', authRoutes)
 app.use('/api', platformRoutes)
 app.use('/api/admin', adminRoutes)
 
+app.use('/api', (req, res) => {
+  res.status(404).json({
+    error: `API route not found: ${req.method} ${req.originalUrl}`
+  })
+})
+
 // Global error handler
 app.use((err, req, res, next) => {
   console.error('[Server Error]', err)
