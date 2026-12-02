@@ -232,22 +232,108 @@ Would you like me to generate a 5-question Quiz or a set of Flashcards on this e
   },
 
   async generateStudyPlan(subject = 'General Exam', daysUntilExam = 7) {
-    const prompt = `Create a practical ${daysUntilExam}-day study roadmap for a student preparing for "${subject}". Include daily focus blocks, active recall tasks, and review checkpoints.`
+    const cleanSubject = (subject || 'General Exam').trim()
+    const days = Math.max(2, Math.min(30, Number(daysUntilExam) || 7))
+    const prompt = `Create a practical, day-by-day ${days}-day study roadmap for a student preparing for "${cleanSubject}". For each day or phase, list specific ${cleanSubject} topics to cover, Pomodoro focus blocks, active recall tasks, and a final review day.`
     const apiResult = await callGeminiAPI(prompt)
     if (apiResult) return apiResult
 
-    const days = Math.max(2, Math.min(14, Number(daysUntilExam) || 7))
-    return `### 📅 ${days}-Day Smart Study Roadmap: **${subject}**
+    const lower = cleanSubject.toLowerCase()
+    let topicBank = [
+      `Core definitions, key concepts, and big-picture outline of ${cleanSubject}`,
+      `Major theories, principles, and primary examples in ${cleanSubject}`,
+      `Problem-solving methods, formulas, and worked examples for ${cleanSubject}`,
+      `Tricky edge cases, common exam mistakes, and comparison tables`,
+      `Mixed practice questions and timed self-testing on ${cleanSubject}`
+    ]
 
-- **Phase 1 (Days 1–${Math.max(1, Math.floor(days * 0.4))}) — Concept Foundation**
-  - Break **${subject}** into 3–4 core chapters and map key definitions.
-  - Complete **2 × 25m Pomodoro sessions** per day + build a 10-card flashcard deck.
-- **Phase 2 (Days ${Math.max(2, Math.floor(days * 0.4) + 1)}–${Math.max(2, days - 1)}) — Practice & Active Recall**
-  - Solve timed practice questions in your **Study Club** room with peers.
-  - Take a 5-question AI Quiz daily and target weak areas immediately.
-- **Phase 3 (Day ${days}) — Final Mock & Rest**
-  - Do one timed mock review in the morning, review high-yield summary notes, and get 8 hours of sleep!
+    if (/(bio|anatomy|genetics|cell|ecology|mcat|med)/.test(lower)) {
+      topicBank = [
+        'Cell structure, organelles, membranes, and transport mechanisms',
+        'Enzymes, metabolism, cellular respiration, and photosynthesis',
+        'DNA replication, transcription, translation, and gene regulation',
+        'Cell division (mitosis & meiosis), Mendelian genetics, and inheritance',
+        'Evolution, ecology, and major human physiological systems'
+      ]
+    } else if (/(chem|organic|inorganic|biochem)/.test(lower)) {
+      topicBank = [
+        'Atomic structure, periodic trends, and chemical bonding',
+        'Stoichiometry, thermodynamics, and reaction kinetics',
+        'Chemical equilibrium, acids/bases, and pH calculations',
+        'Functional groups, reaction mechanisms, and stereochemistry',
+        'Spectroscopy, synthesis pathways, and multi-step problem solving'
+      ]
+    } else if (/(phys|quantum|mechanics|electro|optics)/.test(lower)) {
+      topicBank = [
+        'Kinematics, Newton’s laws, work, energy, and momentum',
+        'Rotational motion, oscillations, and wave mechanics',
+        'Electricity, magnetism, circuits, and Gauss/Faraday laws',
+        'Thermodynamics, optics, and modern/quantum concepts',
+        'Free-body diagrams, formula derivations, and numerical drills'
+      ]
+    } else if (/(math|calc|algebra|stat|prob|geom|trig)/.test(lower)) {
+      topicBank = [
+        'Core definitions, theorems, and foundational formulas',
+        'Limits, derivatives, or linear transformations & core rules',
+        'Integrals, applications, or probability distributions',
+        'Word problems, proofs, and multi-step equation solving',
+        'Mixed timed problem sets and formula sheet recall'
+      ]
+    } else if (/(cs|code|program|algo|data|python|java|web|react|db|sql)/.test(lower)) {
+      topicBank = [
+        'Core syntax, data types, and fundamental building blocks',
+        'Data structures (arrays, stacks, queues, trees, hash maps)',
+        'Algorithms, time/space complexity, and recursion',
+        'System design, debugging, and hands-on coding exercises',
+        'Timed coding problems, edge cases, and code walkthroughs'
+      ]
+    } else if (/(hist|econ|pol|psych|soc|law|eng|lit)/.test(lower)) {
+      topicBank = [
+        'Key timelines, foundational theories, and major figures',
+        'Cause-and-effect relationships and primary case studies',
+        'Comparing frameworks, arguments, and critical terminology',
+        'Short-answer & essay outlines with supporting evidence',
+        'Full practice questions and rapid concept recall'
+      ]
+    }
 
-> 💡 **Tip:** Add these milestones to your **Planner & Tasks** tab to track completion!`
+    const lines = [`### 📅 ${days}-Day Study Guide: **${cleanSubject}**`, '']
+
+    if (days <= 10) {
+      for (let d = 1; d <= days; d++) {
+        if (d === days) {
+          lines.push(`- **Day ${d} — Final Review & Exam Readiness**`)
+          lines.push(`  - Take **1 timed practice test** in the morning and check every wrong answer.`)
+          lines.push(`  - Review your summary notes & flashcards for **${cleanSubject}**, then get 8 hours of sleep.`)
+        } else if (d === days - 1 && days >= 4) {
+          lines.push(`- **Day ${d} — Mixed Practice & Weak-Spot Fix**`)
+          lines.push(`  - Solve mixed exam-style questions across all **${cleanSubject}** chapters.`)
+          lines.push(`  - Run a **5-question AI Quiz** and focus **2 × 25m Pomodoros** on your weakest topics.`)
+        } else {
+          const topic = topicBank[(d - 1) % topicBank.length]
+          lines.push(`- **Day ${d} — ${topic}**`)
+          lines.push(`  - Study this unit for **2 × 25m Pomodoro sessions** and write short summary notes in your own words.`)
+          lines.push(`  - Create or review **10 flashcards** on key terms and test yourself without looking at notes.`)
+        }
+      }
+    } else {
+      const foundationEnd = Math.max(2, Math.floor(days * 0.5))
+      const practiceEnd = Math.max(foundationEnd + 2, days - 2)
+      lines.push(`- **Days 1–${foundationEnd} — Core Topic Coverage**`)
+      topicBank.forEach((t, idx) => {
+        lines.push(`  - **Unit ${idx + 1}:** ${t} (**2 × 25m Pomodoros** + summary notes).`)
+      })
+      lines.push(`- **Days ${foundationEnd + 1}–${practiceEnd} — Active Recall & Practice**`)
+      lines.push(`  - Solve past papers and timed problem sets for **${cleanSubject}**.`)
+      lines.push(`  - Review flashcards daily and practice explaining hard concepts in your **Study Club**.`)
+      lines.push(`- **Days ${practiceEnd + 1}–${days - 1} — Mock Exams & Weak Areas**`)
+      lines.push(`  - Take 2 full-length timed mocks and fix recurring mistakes.`)
+      lines.push(`- **Day ${days} — Light Review & Rest**`)
+      lines.push(`  - Skim key formulas/definitions only, pack for the exam, and rest early.`)
+    }
+
+    lines.push('')
+    lines.push(`> 💡 **Next Step:** Add these daily goals to your **Planner & Tasks** tab and start a **25m Pomodoro** on Day 1!`)
+    return lines.join('\n')
   }
 }
