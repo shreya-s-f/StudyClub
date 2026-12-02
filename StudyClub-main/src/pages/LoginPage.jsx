@@ -407,7 +407,7 @@ export default function LoginPage() {
             >
               <button
                 type="button"
-                onClick={() => setPortalMode('student')}
+                onClick={() => { setPortalMode('student'); setPassword(''); setConfirmPassword('') }}
                 style={{
                   padding: '9px 12px',
                   borderRadius: 8,
@@ -428,7 +428,7 @@ export default function LoginPage() {
 
               <button
                 type="button"
-                onClick={() => { setPortalMode('admin'); setIsSignUp(false) }}
+                onClick={() => { setPortalMode('admin'); setIsSignUp(false); setPassword(''); setConfirmPassword('') }}
                 style={{
                   padding: '9px 12px',
                   borderRadius: 8,
@@ -720,49 +720,8 @@ export default function LoginPage() {
               </div>
             )}
 
-            {/* Role-Specific Fields (Sign Up only) */}
-            {isSignUp && portalMode === 'admin' ? (
-              <>
-                <div>
-                  <label className="label" htmlFor="department">
-                    Admin Department / Designation
-                  </label>
-                  <select
-                    id="department"
-                    className="input"
-                    value={department}
-                    onChange={(e) => setDepartment(e.target.value)}
-                  >
-                    <option value="Platform Operations">Platform Operations & Oversight 🛡️</option>
-                    <option value="Curriculum & Faculty Lead">Curriculum & Faculty Lead 🎓</option>
-                    <option value="Study Club Moderation">Study Club Moderation 👥</option>
-                    <option value="IT Systems & Security">IT Systems & Security 💻</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="label" htmlFor="adminPasscode">
-                    Security Authorization Passcode
-                  </label>
-                  <div style={{ position: 'relative' }}>
-                    <KeyRound
-                      size={16}
-                      style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}
-                    />
-                    <input
-                      id="adminPasscode"
-                      type="password"
-                      className="input"
-                      style={{ paddingLeft: 36, fontFamily: 'monospace', letterSpacing: '1px' }}
-                      required
-                      value={adminPasscode}
-                      onChange={(e) => setAdminPasscode(e.target.value)}
-                      placeholder="Enter admin security passcode"
-                    />
-                  </div>
-                </div>
-              </>
-            ) : isSignUp ? (
+            {/* Role-Specific Fields (Student Sign Up only) */}
+            {isSignUp && portalMode === 'student' && (
               <div>
                 <label className="label" htmlFor="major">Study Major / Branch</label>
                 <div style={{ position: 'relative' }}>
@@ -785,7 +744,7 @@ export default function LoginPage() {
                   </select>
                 </div>
               </div>
-            ) : null}
+            )}
 
             {/* Submit Button */}
             <button
