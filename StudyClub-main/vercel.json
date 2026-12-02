@@ -1,10 +1,9 @@
 {
-  "functions": {
-    "api/[...route].js": {
-      "includeFiles": "{server/**,node_modules/sql.js/dist/sql-wasm.wasm}"
-    }
-  },
   "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index"
+    },
     {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
