@@ -98,6 +98,12 @@ Try asking me:
   const [docAiAnswer, setDocAiAnswer] = useState('')
   const [docAiLoading, setDocAiLoading] = useState(false)
 
+  // Tab 6: Study Plan Generator State
+  const [planSubject, setPlanSubject] = useState('Quantum Physics Final Exam')
+  const [planDays, setPlanDays] = useState(7)
+  const [planOutput, setPlanOutput] = useState('')
+  const [planLoading, setPlanLoading] = useState(false)
+
   // ── HANDLERS ──
 
   // AI Tutor Chat
@@ -188,18 +194,33 @@ Try asking me:
     }
   }
 
+  const handleGenerateStudyPlan = async (e) => {
+    e.preventDefault()
+    if (!planSubject.trim() || planLoading) return
+    setPlanLoading(true)
+    try {
+      const plan = await aiService.generateStudyPlan(planSubject, planDays)
+      setPlanOutput(plan)
+      toast.success('Personalized study plan generated!')
+    } catch {
+      toast.error('Failed to generate study plan')
+    } finally {
+      setPlanLoading(false)
+    }
+  }
+
   return (
     <div style={{ display: 'grid', gap: '1.75rem' }}>
       {/* ── PAGE HEADER ── */}
-      <div className="card" style={{ padding: '1.5rem', background: 'linear-gradient(135deg, var(--bg-card) 0%, var(--accent-3-soft) 100%)' }}>
+      <div className="card" style={{ padding: '1.5rem', background: 'var(--gradient-soft)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
-          <div style={{ width: 40, height: 40, borderRadius: 12, background: 'var(--accent-3)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ width: 42, height: 42, borderRadius: 12, background: 'var(--gradient-brand)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: 'var(--shadow-sm)' }}>
             <Sparkles size={22} />
           </div>
           <div>
             <h1 style={{ fontSize: '1.75rem', fontWeight: 800 }}>AI Study Toolkit</h1>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-              Ask questions, generate flashcards, take interactive quizzes, summarize notes, and analyze study PDFs.
+              Ask questions, generate flashcards, take interactive quizzes, summarize notes, and build custom exam study roadmaps.
             </p>
           </div>
         </div>
@@ -220,6 +241,9 @@ Try asking me:
           </button>
           <button type="button" onClick={() => setActiveTab('reader')} className={`tab-btn ${activeTab === 'reader' ? 'active' : ''}`}>
             <BookOpen size={16} style={{ display: 'inline', marginRight: 6 }} /> Smart Doc Reader
+          </button>
+          <button type="button" onClick={() => setActiveTab('studyplan')} className={`tab-btn ${activeTab === 'studyplan' ? 'active' : ''}`}>
+            <Zap size={16} style={{ display: 'inline', marginRight: 6 }} /> Exam Study Planner
           </button>
         </div>
       </div>
@@ -533,6 +557,51 @@ Try asking me:
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {/* ── TAB 6: EXAM STUDY PLANNER ── */}
+      {activeTab === 'studyplan' && (
+        <div className="card" style={{ padding: '1.75rem', display: 'grid', gap: '1.5rem' }}>
+          <div>
+            <h2 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: 4 }}>📅 AI Exam Study Roadmap Generator</h2>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem' }}>
+              Enter your upcoming exam or subject and days remaining to generate a structured day-by-day study plan.
+            </p>
+          </div>
+
+          <form onSubmit={handleGenerateStudyPlan} style={{ display: 'grid', gridTemplateColumns: '2fr 1fr auto', gap: 12, alignItems: 'end' }}>
+            <div>
+              <label className="label">Exam / Subject Name</label>
+              <input
+                className="input"
+                placeholder="e.g. Organic Chemistry Midterm, Algorithms..."
+                value={planSubject}
+                onChange={(e) => setPlanSubject(e.target.value)}
+                required
+              />
+            </div>
+            <div>
+              <label className="label">Days Until Exam</label>
+              <input
+                type="number"
+                min={2}
+                max={30}
+                className="input"
+                value={planDays}
+                onChange={(e) => setPlanDays(e.target.value)}
+              />
+            </div>
+            <button type="submit" disabled={planLoading} className="btn btn-primary" style={{ height: 42 }}>
+              <Zap size={16} /> {planLoading ? 'Generating...' : 'Build Roadmap'}
+            </button>
+          </form>
+
+          {planOutput && (
+            <div style={{ padding: '1.5rem', background: 'var(--gradient-soft)', borderRadius: '14px', border: '1px solid var(--border-blue)', lineHeight: 1.7 }}>
+              <ReactMarkdown>{planOutput}</ReactMarkdown>
+            </div>
+          )}
         </div>
       )}
     </div>
