@@ -218,8 +218,8 @@ export default function LoginPage() {
             </Link>
           </div>
 
-          <div style={{ margin: '2rem 0', maxWidth: 580, width: '100%' }}>
-            <div style={{ marginBottom: 16 }}>
+          <div style={{ margin: 'auto', padding: '2rem 0', maxWidth: 580, width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
+            <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'center' }}>
               {portalMode === 'admin' ? (
                 <span className="badge badge-purple" style={{ border: '1px solid rgba(99, 102, 241, 0.3)' }}>
                   🛡️ Privileged Administrator Portal
@@ -229,20 +229,20 @@ export default function LoginPage() {
               )}
             </div>
 
-            <h1 style={{ fontSize: '2.5rem', fontWeight: 800, lineHeight: 1.15, marginBottom: '1rem', color: 'var(--text-primary)' }}>
+            <h1 style={{ fontSize: '2.5rem', fontWeight: 800, lineHeight: 1.15, marginBottom: '1rem', color: 'var(--text-primary)', textAlign: 'center' }}>
               {portalMode === 'admin'
                 ? (isSignUp ? 'Register Unique Administrator Account' : 'Administrator Sign In & Oversight')
                 : (isSignUp ? 'Sign Up to Start Learning Together' : 'Welcome Back to StudyClub')}
             </h1>
 
-            <p style={{ fontSize: '1.02rem', lineHeight: 1.65, color: 'var(--text-secondary)', marginBottom: '2rem' }}>
+            <p style={{ fontSize: '1.02rem', lineHeight: 1.65, color: 'var(--text-secondary)', marginBottom: '2rem', maxWidth: 520, textAlign: 'center' }}>
               {portalMode === 'admin'
                 ? 'Administrator accounts require a unique system username, strong credentials, and authorization passcode to manage clubs, members, broadcasts, and security audit logs.'
                 : 'Join virtual study rooms, generate instant AI flashcards and practice quizzes, track your Pomodoro focus, and organize your study tasks.'}
             </p>
 
             {/* Feature Highlights Grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.25rem', alignItems: 'stretch' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.25rem', alignItems: 'stretch', width: '100%', textAlign: 'left' }}>
               {portalMode === 'admin' ? (
                 <>
                   <div
