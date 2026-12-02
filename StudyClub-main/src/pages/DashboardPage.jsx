@@ -24,12 +24,40 @@ import { useClub } from '../contexts/ClubContext'
 import { db } from '../services/db'
 import toast from 'react-hot-toast'
 
-const DAILY_QUOTES = [
-  "\"Energy and persistence conquer all things.\" — Benjamin Franklin",
-  "\"The secret of getting ahead is getting started.\" — Mark Twain",
-  "\"Focus is a muscle. The more you practice, the stronger it gets.\" — Cal Newport",
-  "\"Small daily improvements over time lead to stunning results.\" — Robin Sharma"
-]
+const TIME_QUOTES = {
+  morning: [
+    { text: 'Every morning brings a blank page—write a chapter your future self will thank you for.', author: 'Morning Inspiration' },
+    { text: 'Win the morning, win the day. One focused hour now saves three hours later.', author: 'StudyClub Wisdom' },
+    { text: 'Small daily improvements over time lead to stunning results.', author: 'Robin Sharma' },
+    { text: 'The secret of getting ahead is getting started.', author: 'Mark Twain' }
+  ],
+  afternoon: [
+    { text: 'Success is the sum of small efforts, repeated day in and day out.', author: 'Robert Collier' },
+    { text: 'Focus is a muscle. The more you practice, the stronger it gets.', author: 'Cal Newport' },
+    { text: 'Push through the midday slump—consistency turns effort into mastery.', author: 'StudyClub Wisdom' },
+    { text: 'Energy and persistence conquer all things.', author: 'Benjamin Franklin' }
+  ],
+  evening: [
+    { text: 'Review what you learned today; tonight’s calm focus builds tomorrow’s confidence.', author: 'Evening Reflection' },
+    { text: 'Your future is created by what you do today, not tomorrow.', author: 'Robert Kiyosaki' },
+    { text: 'Don’t watch the clock; do what it does. Keep going.', author: 'Sam Levenson' },
+    { text: 'Great achievements are born from steady evening discipline.', author: 'StudyClub Wisdom' }
+  ],
+  night: [
+    { text: 'The quiet hours belong to dreamers who turn late-night effort into brilliance.', author: 'Night Owl Focus' },
+    { text: 'Believe you can and you’re halfway there.', author: 'Theodore Roosevelt' },
+    { text: 'Dream big, study smart, and rest well—every step forward counts.', author: 'StudyClub Wisdom' },
+    { text: 'Stars can’t shine without darkness—keep going, you’re closer than you think.', author: 'StudyClub Wisdom' }
+  ]
+}
+
+function getTimePeriod() {
+  const hour = new Date().getHours()
+  if (hour >= 5 && hour < 12) return { key: 'morning', greeting: 'Good Morning', emoji: '☀️' }
+  if (hour >= 12 && hour < 17) return { key: 'afternoon', greeting: 'Good Afternoon', emoji: '🌤️' }
+  if (hour >= 17 && hour < 21) return { key: 'evening', greeting: 'Good Evening', emoji: '🌆' }
+  return { key: 'night', greeting: 'Happy Late Study', emoji: '🌙' }
+}
 
 export default function DashboardPage() {
   const { user } = useAuth()
@@ -42,13 +70,19 @@ export default function DashboardPage() {
   const [flashcards, setFlashcards] = useState([])
   const [quickCardIndex, setQuickCardIndex] = useState(0)
   const [quickCardFlipped, setQuickCardFlipped] = useState(false)
-  const [quoteIndex] = useState(Math.floor(Math.random() * DAILY_QUOTES.length))
+  const [timePeriod, setTimePeriod] = useState(() => getTimePeriod())
+  const [quoteIndex, setQuoteIndex] = useState(() => Math.floor(Math.random() * 4))
   const [showTaskModal, setShowTaskModal] = useState(false)
   const [newTaskTitle, setNewTaskTitle] = useState('')
   const [newTaskPriority, setNewTaskPriority] = useState('medium')
 
   useEffect(() => {
     loadData()
+    const timer = setInterval(() => {
+      setTimePeriod(getTimePeriod())
+      setQuoteIndex((prev) => prev + 1)
+    }, 25000)
+    return () => clearInterval(timer)
   }, [])
 
   const loadData = async () => {
@@ -134,18 +168,63 @@ export default function DashboardPage() {
         border: '1px solid var(--border)'
       }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1.5rem' }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
+          <div style={{ flex: 1, minWidth: 280 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
               <span className="badge badge-pink"><Flame size={14} /> {user?.streak || 7} DAY STREAK</span>
               <span className="badge badge-blue">LVL {user?.level || 5} SCHOLAR</span>
               <span className="badge badge-purple">🎯 Daily Goal: 78%</span>
             </div>
-            <h1 style={{ fontSize: '2rem', fontWeight: 800, marginBottom: 6 }}>
-              Good day, <span className="gradient-text">{user?.name || 'Student'}</span>! 👋
+            <h1 style={{ fontSize: '2.25rem', fontWeight: 800, marginBottom: 12, letterSpacing: '-0.03em' }}>
+              {timePeriod.greeting}, <span className="gradient-text">{user?.name || 'Student'}</span>! {timePeriod.emoji}
             </h1>
-            <p style={{ color: 'var(--text-secondary)', fontStyle: 'italic', fontSize: '0.95rem', maxWidth: 620 }}>
-              {DAILY_QUOTES[quoteIndex]}
-            </p>
+            {(() => {
+              const pool = TIME_QUOTES[timePeriod.key] || TIME_QUOTES.morning
+              const currentQuote = pool[quoteIndex % pool.length]
+              return (
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 14,
+                    padding: '0.85rem 1.15rem',
+                    borderRadius: '14px',
+                    background: 'rgba(255, 255, 255, 0.72)',
+                    border: '1px solid var(--border)',
+                    borderLeft: '4px solid var(--accent)',
+                    maxWidth: 660,
+                    boxShadow: 'var(--shadow-sm)'
+                  }}
+                >
+                  <div style={{ flex: 1 }}>
+                    <p
+                      className="font-quote"
+                      style={{
+                        color: 'var(--text-primary)',
+                        fontStyle: 'italic',
+                        fontSize: '1.08rem',
+                        fontWeight: 600,
+                        lineHeight: 1.5,
+                        margin: 0
+                      }}
+                    >
+                      “{currentQuote.text}”
+                    </p>
+                    <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--accent)', marginTop: 4 }}>
+                      — {currentQuote.author}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setQuoteIndex((i) => i + 1)}
+                    className="btn btn-secondary"
+                    style={{ padding: '6px 10px', fontSize: '0.74rem', flexShrink: 0 }}
+                    title="Next motivational quote"
+                  >
+                    <Sparkles size={13} color="var(--accent)" /> New Quote
+                  </button>
+                </div>
+              )
+            })()}
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', flexWrap: 'wrap' }}>
