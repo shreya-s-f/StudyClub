@@ -176,6 +176,24 @@ export default function AppLayout() {
           )}
 
           <NavLink
+            to="/profile"
+            style={({ isActive }) => ({
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+              padding: '0.75rem 1rem',
+              borderRadius: 'var(--radius-md)',
+              fontWeight: 600,
+              fontSize: '0.9rem',
+              color: isActive ? 'white' : 'var(--text-primary)',
+              background: isActive ? 'var(--accent)' : 'transparent'
+            })}
+          >
+            <User size={18} />
+            Profile
+          </NavLink>
+
+          <NavLink
             to="/dashboard"
             style={({ isActive }) => ({
               display: 'flex',
@@ -281,42 +299,6 @@ export default function AppLayout() {
             )}
           </NavLink>
 
-          <NavLink
-            to="/profile"
-            style={({ isActive }) => ({
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-              padding: '0.75rem 1rem',
-              borderRadius: 'var(--radius-md)',
-              fontWeight: 600,
-              fontSize: '0.9rem',
-              color: isActive ? 'white' : 'var(--text-primary)',
-              background: isActive ? 'var(--accent)' : 'transparent'
-            })}
-          >
-            <User size={18} />
-            Profile
-          </NavLink>
-
-          <NavLink
-            to="/settings"
-            style={({ isActive }) => ({
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-              padding: '0.75rem 1rem',
-              borderRadius: 'var(--radius-md)',
-              fontWeight: 600,
-              fontSize: '0.9rem',
-              color: isActive ? 'white' : 'var(--text-primary)',
-              background: isActive ? 'var(--accent)' : 'transparent'
-            })}
-          >
-            <Settings size={18} />
-            Settings
-          </NavLink>
-
           <button
             type="button"
             onClick={() => setShowBadgesModal(true)}
@@ -367,6 +349,26 @@ export default function AppLayout() {
             {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
             {theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
           </button>
+
+          {/* Settings Page Link directly below Dark Mode */}
+          <NavLink
+            to="/settings"
+            style={({ isActive }) => ({
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              padding: '0.68rem 1rem',
+              borderRadius: 'var(--radius-md)',
+              fontWeight: 600,
+              fontSize: '0.88rem',
+              color: isActive ? 'white' : 'var(--text-primary)',
+              background: isActive ? 'var(--accent)' : 'var(--bg-secondary)',
+              border: '1px solid var(--border)'
+            })}
+          >
+            <Settings size={16} />
+            Settings
+          </NavLink>
         </div>
       </aside>
 

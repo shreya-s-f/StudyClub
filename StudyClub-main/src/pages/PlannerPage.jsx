@@ -286,7 +286,7 @@ export default function PlannerPage() {
 
       {/* ── TAB 2: POMODORO SUITE ── */}
       {activeTab === 'pomodoro' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.75rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.75rem' }}>
           <div className="card" style={{ padding: '2rem', textAlign: 'center' }}>
             <div style={{ display: 'flex', justifyContent: 'center', gap: 10, marginBottom: '1.5rem' }}>
               <button type="button" onClick={() => switchMode('work')} className={`btn ${mode === 'work' ? 'btn-primary' : 'btn-secondary'}`}>

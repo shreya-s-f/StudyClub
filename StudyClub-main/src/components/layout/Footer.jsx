@@ -1,37 +1,26 @@
 import { Link } from 'react-router-dom'
-import { BookOpen, Users, Sparkles, CalendarCheck, ShieldCheck, Heart, ArrowUpRight, Copy } from 'lucide-react'
-import activeClubPreviewImg from '../../assets/active-club-preview.png'
-import toast from 'react-hot-toast'
+import { BookOpen, Users, Sparkles, CalendarCheck, ShieldCheck, Heart, ArrowUpRight, User, Settings } from 'lucide-react'
 
 export default function Footer() {
-  const handleCopyCode = () => {
-    try {
-      navigator.clipboard?.writeText('QUANTUM42')
-      toast.success('Copied club code QUANTUM42!')
-    } catch {
-      toast.success('Club code: QUANTUM42')
-    }
-  }
-
   return (
     <footer
       style={{
         marginTop: '2.5rem',
         background: 'var(--gradient-soft)',
         borderTop: '1px solid var(--border)',
-        padding: '2.25rem 1.75rem 1.75rem',
+        padding: '2.25rem 1.75rem 1.5rem',
         borderRadius: '24px 24px 0 0',
-        boxShadow: '0 -6px 28px rgba(236, 72, 153, 0.06)'
+        boxShadow: '0 -6px 28px rgba(236, 72, 153, 0.06)',
+        width: '100%'
       }}
     >
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
           gap: '2rem',
-          alignItems: 'center',
-          maxWidth: 1400,
-          margin: '0 auto'
+          alignItems: 'start',
+          width: '100%'
         }}
       >
         {/* Brand & Mission */}
@@ -71,115 +60,49 @@ export default function Footer() {
           </div>
         </div>
 
-        {/* Quick Navigation Links */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem 1.25rem' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.8px', color: 'var(--accent)' }}>
-              Platform
-            </div>
-            <Link to="/dashboard" style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 6 }}>
-              <ArrowUpRight size={13} /> Dashboard
-            </Link>
-            <Link to="/clubs" style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Users size={13} /> Study Clubs
-            </Link>
-            <Link to="/ai" style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Sparkles size={13} /> AI Assistant
-            </Link>
+        {/* Platform Links */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.8px', color: 'var(--accent)' }}>
+            Platform
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.8px', color: 'var(--accent-2)' }}>
-              Resources
-            </div>
-            <Link to="/planner" style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 6 }}>
-              <CalendarCheck size={13} /> Planner & Exams
-            </Link>
-            <Link to="/guide" style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 6 }}>
-              <BookOpen size={13} /> Project Guide
-            </Link>
-            <Link to="/admin" style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 6 }}>
-              <ShieldCheck size={13} /> Admin Portal
-            </Link>
-          </div>
+          <Link to="/dashboard" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+            <ArrowUpRight size={13} /> Dashboard
+          </Link>
+          <Link to="/clubs" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+            <Users size={13} /> Study Clubs
+          </Link>
+          <Link to="/ai" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+            <Sparkles size={13} /> AI Assistant
+          </Link>
+          <Link to="/planner" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+            <CalendarCheck size={13} /> Planner & Exams
+          </Link>
         </div>
 
-        {/* Attached Photo Card at Bottom of Web Page */}
-        <div
-          className="card card-hover"
-          style={{
-            padding: '1rem 1.15rem',
-            background: 'var(--bg-card-solid)',
-            border: '1px solid var(--border-blue)',
-            borderRadius: '18px',
-            boxShadow: 'var(--shadow-md)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.75rem'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span
-                style={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: '50%',
-                  background: '#10B981',
-                  boxShadow: '0 0 8px #10B981'
-                }}
-              />
-              <span style={{ fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.7px', color: 'var(--accent-2)' }}>
-                Featured Active Club
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={handleCopyCode}
-              className="badge badge-pink"
-              style={{ cursor: 'pointer', fontSize: '0.7rem' }}
-              title="Copy join code"
-            >
-              <Copy size={11} /> QUANTUM42
-            </button>
+        {/* Account & Resources */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.8px', color: 'var(--accent-2)' }}>
+            Account & Docs
           </div>
-
-          <div
-            style={{
-              borderRadius: '12px',
-              overflow: 'hidden',
-              border: '1px solid var(--border)',
-              background: '#FFFFFF',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}
-          >
-            <img
-              src={activeClubPreviewImg}
-              alt="Active Club — Quantum Physics Guild (Code: QUANTUM42)"
-              style={{
-                width: '100%',
-                maxHeight: 150,
-                objectFit: 'contain',
-                display: 'block'
-              }}
-            />
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-            <span>Join peers studying Quantum Mechanics live</span>
-            <Link to="/clubs" style={{ color: 'var(--accent)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-              Join <ArrowUpRight size={12} />
-            </Link>
-          </div>
+          <Link to="/profile" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+            <User size={13} /> My Profile
+          </Link>
+          <Link to="/settings" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+            <Settings size={13} /> Settings & Preferences
+          </Link>
+          <Link to="/guide" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+            <BookOpen size={13} /> Project Guide
+          </Link>
+          <Link to="/admin" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+            <ShieldCheck size={13} /> Admin Portal
+          </Link>
         </div>
       </div>
 
       {/* Bottom Copyright Bar */}
       <div
         style={{
-          maxWidth: 1400,
-          margin: '1.5rem auto 0',
+          marginTop: '1.5rem',
           paddingTop: '1rem',
           borderTop: '1px solid var(--border)',
           display: 'flex',

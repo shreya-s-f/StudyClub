@@ -493,7 +493,7 @@ Try asking me:
 
       {/* ── TAB 4: NOTE SUMMARIZER ── */}
       {activeTab === 'summarizer' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem' }}>
           <div className="card" style={{ padding: '1.5rem' }}>
             <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '1rem' }}>Paste Lecture Notes</h3>
             <textarea
@@ -531,7 +531,7 @@ Try asking me:
 
       {/* ── TAB 5: SMART DOCUMENT READER ── */}
       {activeTab === 'reader' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem' }}>
           <div className="card" style={{ padding: '1.5rem', height: 520, display: 'flex', flexDirection: 'column' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
               <h3 style={{ fontSize: '1.1rem', fontWeight: 700 }}>Study PDF & Document Reader</h3>

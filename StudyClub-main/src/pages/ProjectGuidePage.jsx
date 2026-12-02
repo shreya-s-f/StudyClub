@@ -32,7 +32,6 @@ import {
   DEMO_CREDENTIALS,
   FAQS
 } from '../data/projectGuideData'
-import activeClubPreviewImg from '../assets/active-club-preview.png'
 import toast from 'react-hot-toast'
 
 export default function ProjectGuidePage() {
@@ -352,7 +351,7 @@ ${DEMO_CREDENTIALS.map(c => `- **${c.role}**: Username: \`${c.username}\`, Passw
           </div>
 
           {/* Problem vs Solution */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem' }}>
             <div className="card" style={{ padding: '1.75rem', borderLeft: '4px solid #E63946' }}>
               <div className="badge" style={{ background: '#FFEBEB', color: '#D90429', marginBottom: 10 }}>
                 THE REAL PROBLEM
@@ -463,7 +462,7 @@ ${DEMO_CREDENTIALS.map(c => `- **${c.role}**: Username: \`${c.username}\`, Passw
                   </Link>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', background: 'var(--bg-secondary)', padding: '1.1rem', borderRadius: 'var(--radius-md)' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem', background: 'var(--bg-secondary)', padding: '1.1rem', borderRadius: 'var(--radius-md)' }}>
                   <div>
                     <strong style={{ fontSize: '0.8rem', color: 'var(--accent)', textTransform: 'uppercase', display: 'block', marginBottom: 4 }}>
                       🎯 What it does in simple words:
@@ -569,7 +568,7 @@ ${DEMO_CREDENTIALS.map(c => `- **${c.role}**: Username: \`${c.username}\`, Passw
               Use these credentials to sign in immediately without having to create an account from scratch:
             </p>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.25rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.25rem' }}>
               {DEMO_CREDENTIALS.map((cred, i) => (
                 <div key={i} style={{ padding: '1.25rem', background: 'var(--bg-secondary)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
@@ -599,7 +598,7 @@ ${DEMO_CREDENTIALS.map(c => `- **${c.role}**: Username: \`${c.username}\`, Passw
           </div>
 
           {/* Step-by-Step Onboarding */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem' }}>
             {USER_GUIDES.map((guide, idx) => (
               <div key={idx} className="card" style={{ padding: '1.5rem' }}>
                 <h4 style={{ fontSize: '1.15rem', fontWeight: 800, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -711,77 +710,6 @@ ${DEMO_CREDENTIALS.map(c => `- **${c.role}**: Username: \`${c.username}\`, Passw
           </div>
         </div>
       )}
-
-      {/* ── BOTTOM ACTIVE CLUB SPOTLIGHT (ATTACHED PHOTO) ── */}
-      <div
-        className="card"
-        style={{
-          padding: '1.75rem 2rem',
-          background: 'var(--gradient-soft)',
-          border: '1px solid var(--border-blue)',
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-          gap: '1.75rem',
-          alignItems: 'center'
-        }}
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span className="badge badge-pink">LIVE STUDY CIRCLE</span>
-            <span className="badge badge-blue">Code: QUANTUM42</span>
-          </div>
-          <h3 style={{ fontSize: '1.35rem', fontWeight: 800, margin: 0 }}>
-            Join the Featured <span className="gradient-text">Quantum Physics Guild</span>
-          </h3>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: 1.6, margin: 0 }}>
-            See how active study clubs appear inside StudyClub! Use code <strong>QUANTUM42</strong> in the Study Clubs tab to enter the live room, chat with peers, and collaborate.
-          </p>
-          <div style={{ display: 'flex', gap: 10, marginTop: 6, flexWrap: 'wrap' }}>
-            <Link to="/clubs" className="btn btn-primary">
-              <Users size={15} /> Enter Study Club
-            </Link>
-            <button
-              type="button"
-              onClick={() => handleCopy('QUANTUM42', 'bottom-club')}
-              className="btn btn-secondary"
-            >
-              {copiedKey === 'bottom-club' ? <Check size={15} /> : <Copy size={15} />} Copy Join Code
-            </button>
-          </div>
-        </div>
-
-        <div
-          style={{
-            background: 'var(--bg-card-solid)',
-            border: '1px solid var(--border)',
-            borderRadius: '18px',
-            padding: '1rem',
-            boxShadow: 'var(--shadow-md)',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: 8,
-            maxWidth: 360,
-            width: '100%',
-            justifySelf: 'end'
-          }}
-        >
-          <img
-            src={activeClubPreviewImg}
-            alt="Active Club — Quantum Physics Guild"
-            style={{
-              width: '100%',
-              height: 'auto',
-              borderRadius: '12px',
-              display: 'block',
-              objectFit: 'contain'
-            }}
-          />
-          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-            Active Club Preview · Quantum Physics Guild
-          </span>
-        </div>
-      </div>
     </div>
   )
 }
