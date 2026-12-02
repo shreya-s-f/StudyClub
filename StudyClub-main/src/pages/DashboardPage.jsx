@@ -16,8 +16,7 @@ import {
   Volume2,
   CheckSquare,
   Award,
-  ShieldCheck,
-  Megaphone
+  ShieldCheck
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { usePomodoro } from '../contexts/PomodoroContext'
@@ -61,7 +60,7 @@ function getTimePeriod() {
 }
 
 export default function DashboardPage() {
-  const { user, announcements = [] } = useAuth()
+  const { user } = useAuth()
   const { formattedTime, isRunning, toggleTimer, resetTimer, mode, switchMode, soundTrack, setSoundTrack } = usePomodoro()
   const { clubs, setActiveClub } = useClub()
   const navigate = useNavigate()
@@ -157,44 +156,6 @@ export default function DashboardPage() {
           >
             Launch Admin Portal <ArrowRight size={15} />
           </button>
-        </div>
-      )}
-
-      {/* ── PLATFORM ANNOUNCEMENTS BANNER ── */}
-      {announcements.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {announcements.slice(0, 2).map((ann) => (
-            <div
-              key={ann.id}
-              className="card"
-              style={{
-                padding: '0.9rem 1.25rem',
-                background: ann.type === 'warning'
-                  ? 'rgba(245, 158, 11, 0.1)'
-                  : ann.type === 'success'
-                    ? 'var(--accent-2-soft)'
-                    : 'var(--accent-soft)',
-                border: '1px solid var(--border)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 12,
-                flexWrap: 'wrap'
-              }}
-            >
-              <Megaphone size={18} color={ann.type === 'warning' ? '#D97706' : 'var(--accent)'} style={{ flexShrink: 0 }} />
-              <div style={{ flex: 1, minWidth: 220 }}>
-                <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-primary)' }}>
-                  {ann.title}
-                </div>
-                <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                  {ann.message}
-                </div>
-              </div>
-              <span className="badge badge-purple" style={{ fontSize: '0.7rem' }}>
-                {ann.targetAudience || 'All Users'}
-              </span>
-            </div>
-          ))}
         </div>
       )}
 
