@@ -219,7 +219,7 @@ export default function LoginPage() {
             </Link>
           </div>
 
-          <div style={{ margin: '2rem 0' }}>
+          <div style={{ margin: '2rem 0', maxWidth: 580, width: '100%' }}>
             <div style={{ marginBottom: 16 }}>
               {portalMode === 'admin' ? (
                 <span className="badge badge-purple" style={{ border: '1px solid rgba(99, 102, 241, 0.3)' }}>
@@ -230,48 +230,156 @@ export default function LoginPage() {
               )}
             </div>
 
-            <h1 style={{ fontSize: '2.5rem', fontWeight: 800, lineHeight: 1.15, marginBottom: '1.25rem', color: 'var(--text-primary)' }}>
+            <h1 style={{ fontSize: '2.5rem', fontWeight: 800, lineHeight: 1.15, marginBottom: '1rem', color: 'var(--text-primary)' }}>
               {portalMode === 'admin'
                 ? (isSignUp ? 'Register Unique Administrator Account' : 'Administrator Sign In & Oversight')
                 : (isSignUp ? 'Sign Up to Start Learning Together' : 'Welcome Back to StudyClub')}
             </h1>
 
-            <p style={{ fontSize: '1.02rem', color: 'var(--text-secondary)', maxWidth: 490, marginBottom: '2rem' }}>
+            <p style={{ fontSize: '1.02rem', lineHeight: 1.65, color: 'var(--text-secondary)', marginBottom: '2rem' }}>
               {portalMode === 'admin'
                 ? 'Administrator accounts require a unique system username, strong credentials, and authorization passcode to manage clubs, members, broadcasts, and security audit logs.'
-              : 'Join virtual study rooms, generate instant AI flashcards and practice quizzes, track your Pomodoro focus, and organize your study tasks.'}
-          </p>
+                : 'Join virtual study rooms, generate instant AI flashcards and practice quizzes, track your Pomodoro focus, and organize your study tasks.'}
+            </p>
 
-          {/* Feature Highlights Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.25rem' }}>
-            {portalMode === 'admin' ? (
-              <>
-                <div className="card" style={{ padding: '1.25rem', background: 'var(--bg-card-solid)', borderRadius: 16, border: '1px solid var(--border)' }}>
-                  <ShieldCheck size={22} color="#EC4899" style={{ marginBottom: 8 }} />
-                  <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)' }}>Full User Moderation</div>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Promote, suspend, or manage accounts</div>
-                </div>
-                <div className="card" style={{ padding: '1.25rem', background: 'var(--bg-card-solid)', borderRadius: 16, border: '1px solid var(--border-blue)' }}>
-                  <KeyRound size={22} color="var(--accent-2)" style={{ marginBottom: 8 }} />
-                  <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)' }}>Unique Username Security</div>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Audit trails with unique identity</div>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="card" style={{ padding: '1.25rem', background: 'var(--bg-card-solid)', borderRadius: 16, border: '1px solid var(--border)' }}>
-                  <Sparkles size={22} color="var(--accent)" style={{ marginBottom: 8 }} />
-                  <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)' }}>AI Study Companion</div>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Instant explanations & quiz generation</div>
-                </div>
-                <div className="card" style={{ padding: '1.25rem', background: 'var(--bg-card-solid)', borderRadius: 16, border: '1px solid var(--border-blue)' }}>
-                  <Users size={22} color="var(--accent-2)" style={{ marginBottom: 8 }} />
-                  <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)' }}>Study Rooms</div>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Collaborative rooms & group chat</div>
-                </div>
-              </>
-            )}
-          </div>
+            {/* Feature Highlights Grid */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.25rem', alignItems: 'stretch' }}>
+              {portalMode === 'admin' ? (
+                <>
+                  <div
+                    className="card"
+                    style={{
+                      padding: '1.25rem',
+                      background: 'var(--bg-card-solid)',
+                      borderRadius: 16,
+                      border: '1px solid var(--border)',
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: '0.875rem',
+                      height: '100%'
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: 40,
+                        height: 40,
+                        borderRadius: 12,
+                        background: 'rgba(236, 72, 153, 0.1)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0
+                      }}
+                    >
+                      <ShieldCheck size={20} color="#EC4899" />
+                    </div>
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)', marginBottom: 4 }}>Full User Moderation</div>
+                      <div style={{ fontSize: '0.8rem', lineHeight: 1.45, color: 'var(--text-secondary)' }}>Promote, suspend, or manage accounts</div>
+                    </div>
+                  </div>
+                  <div
+                    className="card"
+                    style={{
+                      padding: '1.25rem',
+                      background: 'var(--bg-card-solid)',
+                      borderRadius: 16,
+                      border: '1px solid var(--border-blue)',
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: '0.875rem',
+                      height: '100%'
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: 40,
+                        height: 40,
+                        borderRadius: 12,
+                        background: 'rgba(14, 165, 233, 0.12)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0
+                      }}
+                    >
+                      <KeyRound size={20} color="var(--accent-2)" />
+                    </div>
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)', marginBottom: 4 }}>Unique Username Security</div>
+                      <div style={{ fontSize: '0.8rem', lineHeight: 1.45, color: 'var(--text-secondary)' }}>Audit trails with unique identity</div>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div
+                    className="card"
+                    style={{
+                      padding: '1.25rem',
+                      background: 'var(--bg-card-solid)',
+                      borderRadius: 16,
+                      border: '1px solid var(--border)',
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: '0.875rem',
+                      height: '100%'
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: 40,
+                        height: 40,
+                        borderRadius: 12,
+                        background: 'rgba(236, 72, 153, 0.1)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0
+                      }}
+                    >
+                      <Sparkles size={20} color="var(--accent)" />
+                    </div>
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)', marginBottom: 4 }}>AI Study Companion</div>
+                      <div style={{ fontSize: '0.8rem', lineHeight: 1.45, color: 'var(--text-secondary)' }}>Instant explanations & quiz generation</div>
+                    </div>
+                  </div>
+                  <div
+                    className="card"
+                    style={{
+                      padding: '1.25rem',
+                      background: 'var(--bg-card-solid)',
+                      borderRadius: 16,
+                      border: '1px solid var(--border-blue)',
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: '0.875rem',
+                      height: '100%'
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: 40,
+                        height: 40,
+                        borderRadius: 12,
+                        background: 'rgba(14, 165, 233, 0.12)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0
+                      }}
+                    >
+                      <Users size={20} color="var(--accent-2)" />
+                    </div>
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)', marginBottom: 4 }}>Study Rooms</div>
+                      <div style={{ fontSize: '0.8rem', lineHeight: 1.45, color: 'var(--text-secondary)' }}>Collaborative rooms & group chat</div>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
           </div>
 
           <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6, marginTop: '1.5rem' }}>
