@@ -292,24 +292,6 @@ function seedInitialData() {
   insertNote.run('note-1', 'usr-student-1', 'club-1', 'Quantum Physics Guild', 'text', 'Quantum Mechanics — Key Axioms & Postulates', 'Wave function, Born Rule, Heisenberg Uncertainty Principle.', iso(1))
   insertNote.run('note-2', 'usr-student-2', 'club-2', 'AI & Machine Learning Lab', 'text', 'Transformer Architecture Breakdown', 'Scaled dot-product attention, multi-head attention, positional encoding.', iso(2))
 
-  const insertAnnouncement = db.prepare(`
-    INSERT INTO announcements (id, title, message, type, target_audience, status, active, created_by, created_by_username, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `)
-  insertAnnouncement.run(
-    'ann-1',
-    'Welcome to StudyClub PRO Platform',
-    'Collaborative rooms, AI tutor sessions, and study clubs are now running 24/7. Invite your classmates!',
-    'info',
-    'All Users',
-    'active',
-    1,
-    'usr-admin-1',
-    'superadmin',
-    iso(2),
-    iso(2)
-  )
-
   const insertAudit = db.prepare(`
     INSERT INTO audit_logs (id, action, performed_by, performed_by_id, target_user, target_resource, status, description, timestamp)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
