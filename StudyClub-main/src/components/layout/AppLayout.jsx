@@ -96,8 +96,8 @@ export default function AppLayout() {
                 className="badge"
                 style={{
                   fontSize: '0.65rem',
-                  background: user?.role === 'admin' ? '#FF4D4D' : 'var(--accent-soft)',
-                  color: user?.role === 'admin' ? '#fff' : 'var(--accent)'
+                  background: user?.role === 'admin' ? '#FBCFE8' : 'var(--accent-soft)',
+                  color: user?.role === 'admin' ? '#9D174D' : 'var(--accent)'
                 }}
               >
                 {user?.role === 'admin' ? 'ADMIN' : 'PRO'}
@@ -134,7 +134,7 @@ export default function AppLayout() {
             <div style={{ fontSize: '0.725rem', color: 'var(--accent)', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               @{user?.username || user?.email?.split('@')[0] || 'user'}
               {user?.role === 'admin' && (
-                <span style={{ color: '#FF4D4D', marginLeft: 4, fontWeight: 800 }}>[ADMIN]</span>
+                <span style={{ color: '#EC4899', marginLeft: 4, fontWeight: 800 }}>[ADMIN]</span>
               )}
             </div>
           </div>
@@ -142,174 +142,177 @@ export default function AppLayout() {
 
         {/* Main Navigation Links */}
         <nav style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {/* Admin Portal Nav Item (Prominently displayed for admins) */}
-          {user?.role === 'admin' && (
+          {user?.role === 'admin' ? (
             <NavLink
               to="/admin"
               style={({ isActive }) => ({
                 display: 'flex',
                 alignItems: 'center',
-                gap: 12,
+                gap: 10,
                 padding: '0.75rem 1rem',
                 borderRadius: 'var(--radius-md)',
                 fontWeight: 700,
                 fontSize: '0.9rem',
-                color: isActive ? 'white' : '#FF4D4D',
-                background: isActive ? '#FF4D4D' : 'rgba(255, 77, 77, 0.08)',
-                border: '1px solid rgba(255, 77, 77, 0.3)'
+                whiteSpace: 'nowrap',
+                color: '#9D174D',
+                background: isActive ? '#FBCFE8' : 'rgba(244, 114, 182, 0.14)',
+                border: '1px solid rgba(244, 114, 182, 0.45)',
+                boxShadow: isActive ? 'var(--shadow-sm)' : 'none'
               })}
             >
-              <ShieldCheck size={18} />
+              <ShieldCheck size={18} style={{ flexShrink: 0 }} />
               <span>Admin Console</span>
               <span
                 className="badge"
                 style={{
                   marginLeft: 'auto',
-                  background: 'rgba(255,255,255,0.25)',
-                  color: 'inherit',
+                  background: 'rgba(157, 23, 77, 0.12)',
+                  color: '#9D174D',
                   fontSize: '0.65rem'
                 }}
               >
                 ADMIN
               </span>
             </NavLink>
+          ) : (
+            <>
+              <NavLink
+                to="/profile"
+                style={({ isActive }) => ({
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 12,
+                  padding: '0.75rem 1rem',
+                  borderRadius: 'var(--radius-md)',
+                  fontWeight: 600,
+                  fontSize: '0.9rem',
+                  color: isActive ? 'white' : 'var(--text-primary)',
+                  background: isActive ? 'var(--accent)' : 'transparent'
+                })}
+              >
+                <User size={18} />
+                Profile
+              </NavLink>
+
+              <NavLink
+                to="/dashboard"
+                style={({ isActive }) => ({
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 12,
+                  padding: '0.75rem 1rem',
+                  borderRadius: 'var(--radius-md)',
+                  fontWeight: 600,
+                  fontSize: '0.9rem',
+                  color: isActive ? 'white' : 'var(--text-primary)',
+                  background: isActive ? 'var(--accent)' : 'transparent'
+                })}
+              >
+                <LayoutDashboard size={18} />
+                Dashboard
+              </NavLink>
+
+              <NavLink
+                to="/clubs"
+                style={({ isActive }) => ({
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 12,
+                  padding: '0.75rem 1rem',
+                  borderRadius: 'var(--radius-md)',
+                  fontWeight: 600,
+                  fontSize: '0.9rem',
+                  color: isActive ? 'white' : 'var(--text-primary)',
+                  background: isActive ? 'var(--accent)' : 'transparent'
+                })}
+              >
+                <Users size={18} />
+                Study Clubs
+              </NavLink>
+
+              <NavLink
+                to="/ai"
+                style={({ isActive }) => ({
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 12,
+                  padding: '0.75rem 1rem',
+                  borderRadius: 'var(--radius-md)',
+                  fontWeight: 600,
+                  fontSize: '0.9rem',
+                  color: isActive ? 'white' : 'var(--text-primary)',
+                  background: isActive ? 'var(--accent)' : 'transparent'
+                })}
+              >
+                <Sparkles size={18} />
+                AI Assistant
+              </NavLink>
+
+              <NavLink
+                to="/planner"
+                style={({ isActive }) => ({
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 12,
+                  padding: '0.75rem 1rem',
+                  borderRadius: 'var(--radius-md)',
+                  fontWeight: 600,
+                  fontSize: '0.9rem',
+                  color: isActive ? 'white' : 'var(--text-primary)',
+                  background: isActive ? 'var(--accent)' : 'transparent'
+                })}
+              >
+                <CalendarCheck size={18} />
+                Planner & Tasks
+              </NavLink>
+
+              <NavLink
+                to="/guide"
+                style={({ isActive }) => ({
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 12,
+                  padding: '0.75rem 1rem',
+                  borderRadius: 'var(--radius-md)',
+                  fontWeight: 600,
+                  fontSize: '0.9rem',
+                  color: isActive ? 'white' : 'var(--text-primary)',
+                  background: isActive ? 'var(--accent)' : 'transparent'
+                })}
+              >
+                <BookOpen size={18} />
+                Project Guide
+              </NavLink>
+
+              <button
+                type="button"
+                onClick={() => setShowBadgesModal(true)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'flex-start',
+                  gap: 12,
+                  padding: '0.75rem 1rem',
+                  borderRadius: 'var(--radius-md)',
+                  fontWeight: 600,
+                  fontSize: '0.9rem',
+                  color: 'var(--text-primary)',
+                  textAlign: 'left',
+                  width: '100%',
+                  whiteSpace: 'nowrap',
+                  cursor: 'pointer'
+                }}
+              >
+                <Trophy size={18} color="var(--accent)" style={{ flexShrink: 0 }} />
+                <span>Achievements & Badges</span>
+              </button>
+            </>
           )}
-
-          <NavLink
-            to="/profile"
-            style={({ isActive }) => ({
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-              padding: '0.75rem 1rem',
-              borderRadius: 'var(--radius-md)',
-              fontWeight: 600,
-              fontSize: '0.9rem',
-              color: isActive ? 'white' : 'var(--text-primary)',
-              background: isActive ? 'var(--accent)' : 'transparent'
-            })}
-          >
-            <User size={18} />
-            Profile
-          </NavLink>
-
-          <NavLink
-            to="/dashboard"
-            style={({ isActive }) => ({
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-              padding: '0.75rem 1rem',
-              borderRadius: 'var(--radius-md)',
-              fontWeight: 600,
-              fontSize: '0.9rem',
-              color: isActive ? 'white' : 'var(--text-primary)',
-              background: isActive ? 'var(--accent)' : 'transparent'
-            })}
-          >
-            <LayoutDashboard size={18} />
-            Dashboard
-          </NavLink>
-
-          <NavLink
-            to="/clubs"
-            style={({ isActive }) => ({
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-              padding: '0.75rem 1rem',
-              borderRadius: 'var(--radius-md)',
-              fontWeight: 600,
-              fontSize: '0.9rem',
-              color: isActive ? 'white' : 'var(--text-primary)',
-              background: isActive ? 'var(--accent)' : 'transparent'
-            })}
-          >
-            <Users size={18} />
-            Study Clubs
-          </NavLink>
-
-          <NavLink
-            to="/ai"
-            style={({ isActive }) => ({
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-              padding: '0.75rem 1rem',
-              borderRadius: 'var(--radius-md)',
-              fontWeight: 600,
-              fontSize: '0.9rem',
-              color: isActive ? 'white' : 'var(--text-primary)',
-              background: isActive ? 'var(--accent)' : 'transparent'
-            })}
-          >
-            <Sparkles size={18} />
-            AI Assistant
-          </NavLink>
-
-          <NavLink
-            to="/planner"
-            style={({ isActive }) => ({
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-              padding: '0.75rem 1rem',
-              borderRadius: 'var(--radius-md)',
-              fontWeight: 600,
-              fontSize: '0.9rem',
-              color: isActive ? 'white' : 'var(--text-primary)',
-              background: isActive ? 'var(--accent)' : 'transparent'
-            })}
-          >
-            <CalendarCheck size={18} />
-            Planner & Tasks
-          </NavLink>
-
-          <NavLink
-            to="/guide"
-            style={({ isActive }) => ({
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-              padding: '0.75rem 1rem',
-              borderRadius: 'var(--radius-md)',
-              fontWeight: 600,
-              fontSize: '0.9rem',
-              color: isActive ? 'white' : 'var(--text-primary)',
-              background: isActive ? 'var(--accent)' : 'transparent'
-            })}
-          >
-            <BookOpen size={18} />
-            Project Guide
-          </NavLink>
-
-          <button
-            type="button"
-            onClick={() => setShowBadgesModal(true)}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'flex-start',
-              gap: 12,
-              padding: '0.75rem 1rem',
-              borderRadius: 'var(--radius-md)',
-              fontWeight: 600,
-              fontSize: '0.9rem',
-              color: 'var(--text-primary)',
-              textAlign: 'left',
-              width: '100%',
-              whiteSpace: 'nowrap',
-              cursor: 'pointer'
-            }}
-          >
-            <Trophy size={18} color="var(--accent)" style={{ flexShrink: 0 }} />
-            <span>Achievements & Badges</span>
-          </button>
         </nav>
 
         {/* Bottom Section: Active Study Club directly above Theme Toggle */}
         <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {activeClub && (
+          {user?.role !== 'admin' && activeClub && (
             <div
               onClick={() => navigate('/clubs')}
               style={{
@@ -419,9 +422,9 @@ export default function AppLayout() {
                   padding: '6px 12px',
                   fontSize: '0.78rem',
                   fontWeight: 700,
-                  borderColor: '#FF4D4D',
-                  color: '#FF4D4D',
-                  background: 'rgba(255, 77, 77, 0.08)',
+                  borderColor: 'rgba(244, 114, 182, 0.5)',
+                  color: '#9D174D',
+                  background: '#FBCFE8',
                   display: 'flex',
                   alignItems: 'center',
                   gap: 6

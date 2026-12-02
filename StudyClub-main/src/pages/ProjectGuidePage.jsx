@@ -591,54 +591,15 @@ ${DEMO_CREDENTIALS.map(c => `- **${c.role}**: Username: \`${c.username}\`, Passw
         </div>
       )}
 
-      {/* 4. USER GUIDE & DEMO TESTING */}
+      {/* 4. USER GUIDE */}
       {activeTab === 'userguide' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-          {/* Quick Demo Credentials Table */}
-          <div className="card" style={{ padding: '1.75rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-              <Zap size={22} color="var(--accent)" />
-              <h3 style={{ fontSize: '1.25rem', fontWeight: 800 }}>Pre-Configured Demo Accounts (Ready to Test!)</h3>
-            </div>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1.25rem' }}>
-              Use these credentials to sign in immediately without having to create an account from scratch:
-            </p>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.25rem' }}>
-              {DEMO_CREDENTIALS.map((cred, i) => (
-                <div key={i} style={{ padding: '1.25rem', background: 'var(--bg-secondary)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                    <span className={`badge ${cred.role.includes('Admin') ? 'badge-accent' : 'badge-green'}`} style={{ fontWeight: 800 }}>
-                      {cred.role}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(`${cred.username} / ${cred.password}`, `cred-${i}`)}
-                      className="btn btn-secondary"
-                      style={{ padding: '4px 8px', fontSize: '0.75rem' }}
-                    >
-                      {copiedKey === `cred-${i}` ? <Check size={12} /> : <Copy size={12} />} Copy
-                    </button>
-                  </div>
-
-                  <div style={{ display: 'grid', gap: 6, fontSize: '0.85rem' }}>
-                    <div><strong>Username:</strong> <code style={{ color: 'var(--accent)' }}>@{cred.username}</code></div>
-                    <div><strong>Email:</strong> <code>{cred.email}</code></div>
-                    <div><strong>Password:</strong> <code>{cred.password}</code></div>
-                    <div><strong>Passcode:</strong> <code>{cred.passcode}</code></div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 4 }}>{cred.privileges}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
           {/* Step-by-Step Onboarding */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem' }}>
             {USER_GUIDES.map((guide, idx) => (
               <div key={idx} className="card" style={{ padding: '1.5rem' }}>
                 <h4 style={{ fontSize: '1.15rem', fontWeight: 800, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <CheckCircle2 size={18} color="var(--accent-2)" /> How to Test as a {guide.role}
+                  <CheckCircle2 size={18} color="var(--accent-2)" /> How to Use as a {guide.role}
                 </h4>
                 <ol style={{ paddingLeft: 20, display: 'grid', gap: 8, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
                   {guide.steps.map((step, sIdx) => (
@@ -649,14 +610,14 @@ ${DEMO_CREDENTIALS.map(c => `- **${c.role}**: Username: \`${c.username}\`, Passw
             ))}
           </div>
 
-          {/* Quick Evaluator / Grader Checklist */}
+          {/* Quick Feature Checklist */}
           <div className="card" style={{ padding: '1.75rem', border: '1px solid var(--accent)', background: 'var(--accent-soft)' }}>
             <h4 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--accent)', marginBottom: 8 }}>
-              📋 2-Minute Feature Testing Checklist (For Teachers & Evaluators)
+              📋 Platform Feature Checklist
             </h4>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '10px', fontSize: '0.85rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Check size={16} color="var(--accent)" /> <span>Sign in with 1-click Demo Admin</span>
+                <Check size={16} color="var(--accent)" /> <span>Sign in via Student or Admin Portal</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Check size={16} color="var(--accent)" /> <span>Visit the Admin Console at /admin</span>

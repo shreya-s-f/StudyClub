@@ -202,35 +202,18 @@ export const USER_GUIDES = [
     ]
   },
   {
-    role: 'Administrator / Evaluator',
+    role: 'Administrator',
     steps: [
-      'Click "Admin Portal" on the login screen, or click the "⚡ Fill Demo Admin Credentials" button.',
-      'Alternatively, register a new Admin by providing a unique username (e.g. @admin_demo) and passcode "ADMIN2026".',
-      'You will be redirected straight to the Admin Operations Console at "/admin".',
-      'Explore the "User Management" tab to promote, demote, or suspend accounts.',
-      'Post a broadcast announcement on the "Broadcasts" tab to see the live alert banner appear in the header.'
+      'Select "Admin Portal" on the login screen and enter your administrator username or email and password.',
+      'You will be authenticated via JWT and redirected straight to the Admin Operations Console at "/admin".',
+      'Use "Register New Admin" inside the Admin Console to provision additional authorized administrators.',
+      'Explore the "User & Access Management" tab to promote, demote, or suspend accounts.',
+      'Post a broadcast announcement on the "Broadcasts & Announcements" tab to notify students and clubs.'
     ]
   }
 ]
 
-export const DEMO_CREDENTIALS = [
-  {
-    role: 'Super Administrator',
-    username: 'superadmin',
-    email: 'admin@studyclub.edu',
-    password: 'admin123',
-    passcode: 'ADMIN2026',
-    privileges: 'Full access to Admin Console, user moderation, club deletion, announcements, and audit logs.'
-  },
-  {
-    role: 'Standard Student',
-    username: 'alex_r',
-    email: 'alex@example.com',
-    password: 'password123',
-    passcode: 'None (Student)',
-    privileges: 'Access to virtual study rooms, clubs, AI tutor, Pomodoro timer, planner, and achievements.'
-  }
-]
+export const DEMO_CREDENTIALS = []
 
 export const FAQS = [
   {
@@ -238,16 +221,16 @@ export const FAQS = [
     answer: 'StudyClub is an all-in-one web app where students study together in virtual rooms, stay focused with a Pomodoro timer, get instant AI homework help, and track their assignments.'
   },
   {
-    question: 'How do I test the application quickly without registering?',
-    answer: 'On the Sign In page, click the "⚡ One-Click: Fill Demo Admin Credentials" button under the Admin Portal tab. It fills the credentials instantly so you can log in with one click!'
+    question: 'How do administrators sign in?',
+    answer: 'Select the Admin Portal tab on the Sign In page and enter your administrator username or email and password. Admin accounts are authenticated against the backend database.'
   },
   {
     question: 'Why does an Administrator need a unique username?',
-    answer: 'Administrators have special permissions to moderate clubs and manage user accounts. A unique username (like @superadmin) ensures every action in the security audit log is clearly attributed to a specific person.'
+    answer: 'Administrators have special permissions to moderate clubs and manage user accounts. A unique username ensures every action in the immutable security audit log is clearly attributed.'
   },
   {
-    question: 'What is the Admin Passcode?',
-    answer: 'The default authorization passcode is "ADMIN2026". Anyone signing up for an Administrator account must provide this passcode to prevent unauthorized users from granting themselves admin powers.'
+    question: 'How are new Administrators created?',
+    answer: 'Public admin signup is disabled for security. Only an existing authenticated administrator can register a new admin from inside the Admin Console.'
   },
   {
     question: 'Does StudyClub work without internet or without a Supabase cloud database?',
