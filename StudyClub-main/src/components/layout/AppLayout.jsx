@@ -26,6 +26,7 @@ import { useTheme } from '../../contexts/ThemeContext'
 import { usePomodoro } from '../../contexts/PomodoroContext'
 import { useClub } from '../../contexts/ClubContext'
 import BadgesModal from '../BadgesModal'
+import Footer from './Footer'
 
 export default function AppLayout() {
   const { user, logout, announcements } = useAuth()
@@ -49,17 +50,23 @@ export default function AppLayout() {
   const activeAnnouncement = announcements?.find(a => a.active)
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--bg-primary)' }}>
+    <div style={{ display: 'flex', minHeight: '100vh', background: 'transparent' }}>
       {/* ── SIDEBAR NAVIGATION ── */}
       <aside style={{
         width: 'var(--sidebar-width)',
         background: 'var(--bg-card)',
+        backdropFilter: 'blur(18px)',
+        WebkitBackdropFilter: 'blur(18px)',
         borderRight: '1px solid var(--border)',
         padding: '1.5rem 1.25rem',
         display: 'flex',
         flexDirection: 'column',
         gap: '1.25rem',
-        zIndex: 90
+        zIndex: 90,
+        position: 'sticky',
+        top: 0,
+        height: '100vh',
+        overflowY: 'auto'
       }}>
         {/* App Brand Header */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -69,8 +76,8 @@ export default function AppLayout() {
               height: 38,
               borderRadius: 12,
               background: user?.role === 'admin'
-                ? 'linear-gradient(135deg, #FF4D4D, #E8521A)'
-                : 'linear-gradient(135deg, var(--accent), #FF8555)',
+                ? 'linear-gradient(135deg, #EC4899, #6366F1)'
+                : 'var(--gradient-brand)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -80,7 +87,9 @@ export default function AppLayout() {
               {user?.role === 'admin' ? <ShieldCheck size={22} /> : <BookOpen size={22} />}
             </div>
             <div>
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 800, letterSpacing: '-0.5px' }}>StudyClub</h2>
+              <h2 style={{ fontSize: '1.25rem', fontWeight: 800, letterSpacing: '-0.5px' }}>
+                Study<span className="gradient-text">Club</span>
+              </h2>
               <span
                 className="badge"
                 style={{
@@ -554,8 +563,11 @@ export default function AppLayout() {
         )}
 
         {/* Page Content View */}
-        <main style={{ flex: 1, padding: isGuidePage ? '1rem 1.5rem' : '1.75rem', overflowY: 'auto' }}>
-          <Outlet />
+        <main style={{ flex: 1, padding: isGuidePage ? '1.25rem 1.75rem 0' : '1.75rem 1.75rem 0', overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ flex: 1 }}>
+            <Outlet />
+          </div>
+          <Footer />
         </main>
       </div>
 
