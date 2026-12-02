@@ -1,17 +1,82 @@
-import { DatabaseSync } from 'node:sqlite'
+import initSqlJs from 'sql.js'
 import fs from 'node:fs'
 import path from 'node:path'
+import { createRequire } from 'node:module'
 import bcrypt from 'bcryptjs'
+
+const require = createRequire(import.meta.url)
 
 const defaultDbPath = process.env.VERCEL ? '/tmp/studyclub.db' : './data/studyclub.db'
 const dbFilePath = path.resolve(process.cwd(), process.env.DB_PATH || defaultDbPath)
 fs.mkdirSync(path.dirname(dbFilePath), { recursive: true })
 
-export const db = new DatabaseSync(dbFilePath)
+// Load sql.js WASM reliably in both local Node and Vercel Serverless
+const wasmPath = require.resolve('sql.js/dist/sql-wasm.wasm')
+const wasmBinary = fs.readFileSync(wasmPath)
+const SQL = await initSqlJs({ wasmBinary })
 
-// Enable foreign keys & WAL mode for concurrency
-db.exec('PRAGMA foreign_keys = ON;')
-db.exec('PRAGMA journal_mode = WAL;')
+let sqlDb = fs.existsSync(dbFilePath)
+  ? new SQL.Database(fs.readFileSync(dbFilePath))
+  : new SQL.Database()
+
+function persistDb() {
+  try {
+    const data = sqlDb.export()
+    fs.writeFileSync(dbFilePath, Buffer.from(data))
+  } catch (err) {
+    console.warn('[DB Persist Warning]', err.message)
+  }
+}
+
+function normalizeParams(args) {
+  if (args.length === 0) return []
+  if (args.length === 1 && Array.isArray(args[0])) return args[0]
+  return args.map(v => (v === undefined ? null : v))
+}
+
+export const db = {
+  exec(sql) {
+    sqlDb.run(sql)
+    persistDb()
+  },
+  prepare(sql) {
+    return {
+      get(...args) {
+        const stmt = sqlDb.prepare(sql)
+        try {
+          const params = normalizeParams(args)
+          if (params.length > 0) stmt.bind(params)
+          if (!stmt.step()) return undefined
+          return stmt.getAsObject()
+        } finally {
+          stmt.free()
+        }
+      },
+      all(...args) {
+        const stmt = sqlDb.prepare(sql)
+        const rows = []
+        try {
+          const params = normalizeParams(args)
+          if (params.length > 0) stmt.bind(params)
+          while (stmt.step()) {
+            rows.push(stmt.getAsObject())
+          }
+          return rows
+        } finally {
+          stmt.free()
+        }
+      },
+      run(...args) {
+        const params = normalizeParams(args)
+        sqlDb.run(sql, params)
+        persistDb()
+        return { changes: sqlDb.getRowsModified() }
+      }
+    }
+  }
+}
+
+sqlDb.run('PRAGMA foreign_keys = ON;')
 
 export function initDatabase() {
   db.exec(`
