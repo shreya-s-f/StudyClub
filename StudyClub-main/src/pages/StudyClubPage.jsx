@@ -339,7 +339,88 @@ export default function StudyClubPage() {
             </div>
           )}
 
-          {/* ── TAB 3: LEADERBOARD ── */}
+          {/* ── TAB 3: SHARED NOTES & STUDY RESOURCES ── */}
+          {activeTab === 'resources' && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem' }}>
+              {/* Collaborative Scratchpad */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <h3 style={{ fontSize: '1rem', fontWeight: 800, margin: 0 }}>📝 Shared Club Scratchpad</h3>
+                  <span className="badge badge-blue">Auto-Saved</span>
+                </div>
+                <textarea
+                  className="input"
+                  rows={10}
+                  value={scratchpad}
+                  onChange={(e) => {
+                    const val = e.target.value
+                    setScratchpad(val)
+                    try {
+                      localStorage.setItem(`studyclub_pad_${activeClub.id}`, val)
+                    } catch {}
+                  }}
+                  placeholder="Write shared formulas, key definitions, or group study goals here..."
+                  style={{ resize: 'vertical', lineHeight: 1.6, background: 'var(--bg-card-solid)' }}
+                />
+              </div>
+
+              {/* Shared Study Resources List */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <h3 style={{ fontSize: '1rem', fontWeight: 800, margin: 0 }}>📚 Shared Study Materials</h3>
+                <div style={{ display: 'grid', gap: 10 }}>
+                  {sharedLinks.map((res) => (
+                    <div
+                      key={res.id}
+                      style={{
+                        padding: '0.9rem 1rem',
+                        background: 'var(--bg-card-solid)',
+                        borderRadius: '12px',
+                        border: '1px solid var(--border)',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 10
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>{res.title}</div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                          Added by {res.addedBy}
+                        </div>
+                      </div>
+                      <span className="badge badge-pink">{res.tag}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    if (!newResourceTitle.trim()) return
+                    setSharedLinks((prev) => [
+                      { id: Date.now(), title: newResourceTitle.trim(), tag: 'New Note', addedBy: user?.name || 'You' },
+                      ...prev
+                    ])
+                    setNewResourceTitle('')
+                    toast.success('Shared resource added to club!')
+                  }}
+                  style={{ display: 'flex', gap: 8, marginTop: 4 }}
+                >
+                  <input
+                    className="input"
+                    placeholder="Add a study link, book chapter, or topic..."
+                    value={newResourceTitle}
+                    onChange={(e) => setNewResourceTitle(e.target.value)}
+                  />
+                  <button type="submit" className="btn btn-primary">
+                    <Plus size={15} /> Share
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* ── TAB 4: LEADERBOARD ── */}
           {activeTab === 'leaderboard' && (
             <div style={{ display: 'grid', gap: '1.5rem' }}>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
