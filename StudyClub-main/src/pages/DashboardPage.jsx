@@ -75,26 +75,69 @@ export default function DashboardPage() {
   const [showTaskModal, setShowTaskModal] = useState(false)
   const [newTaskTitle, setNewTaskTitle] = useState('')
   const [newTaskPriority, setNewTaskPriority] = useState('medium')
+  const [weeklyStudy, setWeeklyStudy] = useState({
+    days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => ({ day, hours: 0 })),
+    totalHours: 0,
+    peakDay: null
+  })
+  const [showLogHours, setShowLogHours] = useState(false)
+  const [logDay, setLogDay] = useState(() => {
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+    return days[new Date().getDay()]
+  })
+  const [logHoursValue, setLogHoursValue] = useState('1')
+  const [loggingHours, setLoggingHours] = useState(false)
 
   useEffect(() => {
     loadData()
+    const onStudyUpdated = () => {
+      db.getWeeklyStudyHours(user?.id).then(setWeeklyStudy).catch(() => {})
+    }
+    window.addEventListener('studyclub:study-updated', onStudyUpdated)
     const timer = setInterval(() => {
       setTimePeriod(getTimePeriod())
       setQuoteIndex((prev) => prev + 1)
     }, 12000)
-    return () => clearInterval(timer)
-  }, [])
+    return () => {
+      window.removeEventListener('studyclub:study-updated', onStudyUpdated)
+      clearInterval(timer)
+    }
+  }, [user?.id])
 
   const loadData = async () => {
     try {
-      const taskList = await db.getTasks()
-      const noteList = await db.getNotes()
-      const fcList = await db.getFlashcards()
+      const [taskList, noteList, fcList, weekly] = await Promise.all([
+        db.getTasks(),
+        db.getNotes(),
+        db.getFlashcards(),
+        db.getWeeklyStudyHours(user?.id)
+      ])
       setTasks(taskList)
       setNotes(noteList)
       setFlashcards(fcList)
+      if (weekly?.days) setWeeklyStudy(weekly)
     } catch (err) {
       console.error(err)
+    }
+  }
+
+  const handleLogStudyHours = async (e) => {
+    e.preventDefault()
+    const hrs = Number(logHoursValue)
+    if (!Number.isFinite(hrs) || hrs <= 0 || hrs > 16) {
+      toast.error('Enter hours between 0.1 and 16')
+      return
+    }
+    setLoggingHours(true)
+    try {
+      const updated = await db.logStudyHours({ day: logDay, hours: hrs, userId: user?.id })
+      if (updated?.days) setWeeklyStudy(updated)
+      setShowLogHours(false)
+      toast.success(`Logged +${hrs}h for ${logDay}!`)
+    } catch (err) {
+      toast.error(err.message || 'Unable to log study hours')
+    } finally {
+      setLoggingHours(false)
     }
   }
 
@@ -401,32 +444,127 @@ export default function DashboardPage() {
 
           {/* Weekly Focus Analytics Visualizer Chart */}
           <div className="card" style={{ padding: '1.5rem' }}>
-            <h3 style={{ fontSize: '1.15rem', fontWeight: 700, marginBottom: 4 }}>Weekly Study Hours</h3>
-            <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>Daily focus tracking (Mon — Sun)</p>
-
-            <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', height: 140, padding: '0 10px' }}>
-              {[
-                { day: 'Mon', hours: 4.5 },
-                { day: 'Tue', hours: 6.0 },
-                { day: 'Wed', hours: 5.2 },
-                { day: 'Thu', hours: 7.5 },
-                { day: 'Fri', hours: 3.8 },
-                { day: 'Sat', hours: 6.5 },
-                { day: 'Sun', hours: 3.0 }
-              ].map((item, idx) => (
-                <div key={idx} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, flex: 1 }}>
-                  <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>{item.hours}h</div>
-                  <div style={{
-                    width: 24,
-                    height: `${(item.hours / 8) * 100}px`,
-                    background: idx === 3 ? 'var(--accent)' : 'var(--accent-2)',
-                    borderRadius: '6px 6px 0 0',
-                    transition: 'all 0.3s ease'
-                  }} />
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>{item.day}</div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 10, marginBottom: showLogHours ? '1rem' : '1.25rem' }}>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <h3 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0 }}>Weekly Study Hours</h3>
+                  <span className="badge badge-blue" style={{ fontSize: '0.72rem' }}>
+                    {weeklyStudy.totalHours}h total
+                  </span>
                 </div>
-              ))}
+                <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', margin: '4px 0 0' }}>
+                  {user?.name ? `${user.name.split(' ')[0]}'s daily focus tracking (Mon — Sun)` : 'Daily focus tracking (Mon — Sun)'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowLogHours(prev => !prev)}
+                className="btn btn-secondary"
+                style={{ fontSize: '0.78rem', padding: '6px 12px' }}
+              >
+                <Plus size={14} /> {showLogHours ? 'Close' : 'Log Hours'}
+              </button>
             </div>
+
+            {showLogHours && (
+              <form
+                onSubmit={handleLogStudyHours}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  flexWrap: 'wrap',
+                  padding: '0.75rem',
+                  marginBottom: '1rem',
+                  borderRadius: 'var(--radius-md)',
+                  background: 'var(--bg-secondary)',
+                  border: '1px solid var(--border)'
+                }}
+              >
+                <select
+                  className="input"
+                  value={logDay}
+                  onChange={(e) => setLogDay(e.target.value)}
+                  style={{ width: 'auto', minWidth: 92, padding: '6px 10px', fontSize: '0.82rem' }}
+                >
+                  {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
+                </select>
+                <input
+                  type="number"
+                  step="0.25"
+                  min="0.1"
+                  max="16"
+                  className="input"
+                  value={logHoursValue}
+                  onChange={(e) => setLogHoursValue(e.target.value)}
+                  placeholder="Hours"
+                  style={{ width: 95, padding: '6px 10px', fontSize: '0.82rem' }}
+                />
+                <button
+                  type="submit"
+                  disabled={loggingHours}
+                  className="btn btn-primary"
+                  style={{ padding: '6px 14px', fontSize: '0.82rem' }}
+                >
+                  {loggingHours ? 'Saving...' : 'Add Hours'}
+                </button>
+              </form>
+            )}
+
+            {(() => {
+              const maxScale = Math.max(4, ...weeklyStudy.days.map(d => d.hours))
+              return (
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
+                    alignItems: 'end',
+                    gap: 'clamp(6px, 2vw, 14px)',
+                    height: 155,
+                    padding: '8px 4px 0'
+                  }}
+                >
+                  {weeklyStudy.days.map((item) => {
+                    const isPeak = weeklyStudy.peakDay === item.day && item.hours > 0
+                    const barHeight = item.hours > 0 ? Math.max(12, Math.round((item.hours / maxScale) * 105)) : 6
+                    return (
+                      <div
+                        key={item.day}
+                        title={`${item.day}: ${item.hours}h`}
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          justifyContent: 'flex-end',
+                          gap: 6,
+                          height: '100%'
+                        }}
+                      >
+                        <div style={{ fontSize: '0.74rem', fontWeight: 700, color: isPeak ? 'var(--accent)' : 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+                          {item.hours}h
+                        </div>
+                        <div
+                          style={{
+                            width: 'min(26px, 78%)',
+                            height: `${barHeight}px`,
+                            background: item.hours === 0
+                              ? 'var(--border)'
+                              : (isPeak ? 'var(--accent)' : 'var(--accent-2)'),
+                            borderRadius: '8px 8px 3px 3px',
+                            transition: 'height 0.35s ease, background 0.25s ease'
+                          }}
+                        />
+                        <div style={{ fontSize: '0.75rem', color: isPeak ? 'var(--text-primary)' : 'var(--text-muted)', fontWeight: isPeak ? 700 : 600 }}>
+                          {item.day}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )
+            })()}
           </div>
         </div>
 
