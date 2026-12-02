@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import {
   BookOpen,
   Sparkles,
@@ -20,7 +20,8 @@ import {
   HelpCircle,
   Zap,
   Info,
-  Check
+  Check,
+  ArrowLeft
 } from 'lucide-react'
 import {
   PROJECT_METADATA,
@@ -35,6 +36,8 @@ import {
 import toast from 'react-hot-toast'
 
 export default function ProjectGuidePage() {
+  const location = useLocation()
+  const isStandalone = location.pathname === '/about'
   const [activeTab, setActiveTab] = useState('overview') // 'overview' | 'modules' | 'architecture' | 'userguide' | 'faq'
   const [searchQuery, setSearchQuery] = useState('')
   const [openFaqIndex, setOpenFaqIndex] = useState(null)
@@ -146,7 +149,40 @@ ${DEMO_CREDENTIALS.map(c => `- **${c.role}**: Username: \`${c.username}\`, Passw
   )
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem', width: '100%', maxWidth: '100%' }}>
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '1.75rem',
+        width: '100%',
+        maxWidth: isStandalone ? 1280 : 1380,
+        margin: '0 auto',
+        padding: isStandalone ? '2rem 2.25rem 3rem' : '0'
+      }}
+    >
+      {isStandalone && (
+        <div
+          className="card"
+          style={{
+            padding: '0.85rem 1.25rem',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 12
+          }}
+        >
+          <Link to="/login" className="btn btn-secondary" style={{ fontSize: '0.85rem', padding: '7px 14px' }}>
+            <ArrowLeft size={15} /> Back to Sign In
+          </Link>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span className="badge badge-pink">Public Project Guide</span>
+            <Link to="/login" className="btn btn-primary" style={{ fontSize: '0.85rem', padding: '7px 14px' }}>
+              Sign In / Get Started
+            </Link>
+          </div>
+        </div>
+      )}
       {/* ── HERO HEADER ── */}
       <div
         className="card"

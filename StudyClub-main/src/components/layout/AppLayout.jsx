@@ -305,17 +305,21 @@ export default function AppLayout() {
             style={{
               display: 'flex',
               alignItems: 'center',
+              justifyContent: 'flex-start',
               gap: 12,
               padding: '0.75rem 1rem',
               borderRadius: 'var(--radius-md)',
               fontWeight: 600,
               fontSize: '0.9rem',
               color: 'var(--text-primary)',
+              textAlign: 'left',
+              width: '100%',
+              whiteSpace: 'nowrap',
               cursor: 'pointer'
             }}
           >
-            <Trophy size={18} color="var(--accent)" />
-            Achievements & Badges
+            <Trophy size={18} color="var(--accent)" style={{ flexShrink: 0 }} />
+            <span>Achievements & Badges</span>
           </button>
         </nav>
 
