@@ -251,31 +251,35 @@ Try asking me:
       {/* ── TAB 1: AI TUTOR CHAT ── */}
       {activeTab === 'tutor' && (
         <div className="card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', height: 580 }}>
-          <div style={{ flex: 1, overflowY: 'auto', paddingRight: 8, display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div style={{ flex: 1, overflowY: 'auto', padding: '0.5rem 0.75rem', display: 'flex', flexDirection: 'column', gap: 18 }}>
             {chatMessages.map((msg, idx) => (
               <div
                 key={idx}
                 style={{
                   display: 'flex',
                   gap: 12,
+                  alignItems: 'flex-start',
                   justifyContent: msg.role === 'user' ? 'flex-end' : 'flex-start'
                 }}
               >
                 {msg.role === 'assistant' && (
-                  <div style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--accent-3)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <div style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--accent-3)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 2 }}>
                     <Brain size={18} />
                   </div>
                 )}
-                <div style={{
-                  maxWidth: '82%',
-                  padding: '14px 18px',
-                  borderRadius: 16,
-                  background: msg.role === 'user' ? 'var(--accent)' : 'var(--bg-primary)',
-                  color: msg.role === 'user' ? 'white' : 'var(--text-primary)',
-                  border: msg.role === 'user' ? 'none' : '1px solid var(--border)',
-                  fontSize: '0.925rem',
-                  lineHeight: 1.6
-                }}>
+                <div
+                  className="ai-markdown"
+                  style={{
+                    maxWidth: '78%',
+                    padding: '16px 22px',
+                    borderRadius: 16,
+                    background: msg.role === 'user' ? 'var(--accent)' : 'var(--bg-primary)',
+                    color: msg.role === 'user' ? 'white' : 'var(--text-primary)',
+                    border: msg.role === 'user' ? 'none' : '1px solid var(--border)',
+                    fontSize: '0.925rem',
+                    lineHeight: 1.65
+                  }}
+                >
                   <ReactMarkdown>{msg.content}</ReactMarkdown>
                 </div>
               </div>
