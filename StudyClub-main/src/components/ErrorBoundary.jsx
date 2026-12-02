@@ -36,28 +36,28 @@ export class ErrorBoundary extends React.Component {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: '#0f172a',
-          color: '#f8fafc',
+          background: 'linear-gradient(135deg, #FFF1F7 0%, #FFFFFF 50%, #EBF5FF 100%)',
+          color: '#1E2438',
           padding: '24px',
           fontFamily: 'Inter, system-ui, -apple-system, sans-serif'
         }}>
           <div style={{
             maxWidth: '540px',
             width: '100%',
-            background: '#1e293b',
-            border: '1px solid #334155',
-            borderRadius: '16px',
+            background: '#FFFFFF',
+            border: '1px solid #F3D9E6',
+            borderRadius: '20px',
             padding: '32px',
-            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5)',
+            boxShadow: '0 20px 35px -5px rgba(236, 72, 153, 0.12), 0 8px 16px -6px rgba(14, 165, 233, 0.10)',
             textAlign: 'center'
           }}>
             <div style={{
               width: '56px',
               height: '56px',
               borderRadius: '50%',
-              background: 'rgba(239, 68, 68, 0.15)',
-              border: '1px solid rgba(239, 68, 68, 0.3)',
-              color: '#ef4444',
+              background: '#FCE7F3',
+              border: '1px solid #F9A8D4',
+              color: '#EC4899',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -67,10 +67,10 @@ export class ErrorBoundary extends React.Component {
               ⚠️
             </div>
 
-            <h1 style={{ fontSize: '22px', fontWeight: 700, margin: '0 0 10px', color: '#f8fafc' }}>
+            <h1 style={{ fontSize: '22px', fontWeight: 800, margin: '0 0 10px', color: '#1E2438' }}>
               StudyClub Ran Into an Issue
             </h1>
-            <p style={{ fontSize: '14px', color: '#94a3b8', lineHeight: '1.6', margin: '0 0 24px' }}>
+            <p style={{ fontSize: '14px', color: '#535E7A', lineHeight: '1.6', margin: '0 0 24px' }}>
               An unexpected error prevented this screen from loading properly. Your saved data is safe. You can reload or reset your session below.
             </p>
 
@@ -78,7 +78,7 @@ export class ErrorBoundary extends React.Component {
               <button
                 onClick={this.handleReload}
                 style={{
-                  background: '#6366f1',
+                  background: 'linear-gradient(135deg, #F472B6 0%, #60A5FA 100%)',
                   color: '#ffffff',
                   border: 'none',
                   borderRadius: '10px',
@@ -86,7 +86,7 @@ export class ErrorBoundary extends React.Component {
                   fontSize: '14px',
                   fontWeight: 600,
                   cursor: 'pointer',
-                  transition: 'background 0.2s'
+                  transition: 'opacity 0.2s'
                 }}
               >
                 Reload Application
@@ -94,9 +94,9 @@ export class ErrorBoundary extends React.Component {
               <button
                 onClick={this.handleReset}
                 style={{
-                  background: '#334155',
-                  color: '#e2e8f0',
-                  border: '1px solid #475569',
+                  background: '#F0F7FF',
+                  color: '#1E2438',
+                  border: '1px solid #CFE6FF',
                   borderRadius: '10px',
                   padding: '10px 20px',
                   fontSize: '14px',
@@ -110,13 +110,13 @@ export class ErrorBoundary extends React.Component {
             </div>
 
             {this.state.error && (
-              <details style={{ textAlign: 'left', marginTop: '16px', background: '#0f172a', borderRadius: '8px', padding: '12px', border: '1px solid #1e293b' }}>
-                <summary style={{ color: '#64748b', fontSize: '12px', cursor: 'pointer', userSelect: 'none' }}>
+              <details style={{ textAlign: 'left', marginTop: '16px', background: '#FDF7FA', borderRadius: '10px', padding: '12px', border: '1px solid #F3D9E6' }}>
+                <summary style={{ color: '#535E7A', fontSize: '12px', cursor: 'pointer', userSelect: 'none' }}>
                   Technical Error Details
                 </summary>
                 <pre style={{
                   fontSize: '11px',
-                  color: '#f87171',
+                  color: '#DB2777',
                   whiteSpace: 'pre-wrap',
                   wordBreak: 'break-word',
                   marginTop: '8px',
