@@ -126,36 +126,69 @@ export default function DashboardPage() {
       {/* ── HERO BANNER ── */}
       <div className="card" style={{
         padding: '2rem',
-        background: 'linear-gradient(135deg, var(--bg-card) 0%, var(--bg-secondary) 100%)',
+        background: 'var(--gradient-soft)',
         position: 'relative',
         overflow: 'hidden',
         border: '1px solid var(--border)'
       }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1.5rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1.5rem' }}>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-              <span className="badge badge-accent"><Flame size={14} /> {user?.streak || 7} DAY STREAK</span>
-              <span className="badge badge-purple">LVL {user?.level || 5} SCHOLAR</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
+              <span className="badge badge-pink"><Flame size={14} /> {user?.streak || 7} DAY STREAK</span>
+              <span className="badge badge-blue">LVL {user?.level || 5} SCHOLAR</span>
+              <span className="badge badge-purple">🎯 Daily Goal: 78%</span>
             </div>
             <h1 style={{ fontSize: '2rem', fontWeight: 800, marginBottom: 6 }}>
-              Good day, {user?.name || 'Student'}! 👋
+              Good day, <span className="gradient-text">{user?.name || 'Student'}</span>! 👋
             </h1>
             <p style={{ color: 'var(--text-secondary)', fontStyle: 'italic', fontSize: '0.95rem', maxWidth: 620 }}>
               {DAILY_QUOTES[quoteIndex]}
             </p>
           </div>
 
-          {/* Level & XP Progress Card */}
-          <div style={{ background: 'var(--bg-card)', padding: '1rem 1.25rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', minWidth: 240 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8125rem', fontWeight: 700, marginBottom: 6 }}>
-              <span>Progress to Lvl {(user?.level || 5) + 1}</span>
-              <span style={{ color: 'var(--accent)' }}>{user?.xp || 3650} / 5000 XP</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', flexWrap: 'wrap' }}>
+            {/* Daily Study Goal SVG Ring */}
+            <div style={{ background: 'var(--bg-card-solid)', padding: '0.9rem 1.15rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-blue)', display: 'flex', alignItems: 'center', gap: 12 }}>
+              <svg width="54" height="54" viewBox="0 0 54 54">
+                <circle cx="27" cy="27" r="22" fill="none" stroke="var(--accent-2-soft)" strokeWidth="5" />
+                <circle
+                  cx="27"
+                  cy="27"
+                  r="22"
+                  fill="none"
+                  stroke="url(#goalGrad)"
+                  strokeWidth="5"
+                  strokeLinecap="round"
+                  strokeDasharray="138.2"
+                  strokeDashoffset={138.2 * (1 - 0.78)}
+                  transform="rotate(-90 27 27)"
+                />
+                <defs>
+                  <linearGradient id="goalGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#EC4899" />
+                    <stop offset="100%" stopColor="#0EA5E9" />
+                  </linearGradient>
+                </defs>
+                <text x="27" y="31" textAnchor="middle" fontSize="11" fontWeight="800" fill="var(--text-primary)">78%</text>
+              </svg>
+              <div>
+                <div style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--text-primary)' }}>Daily Focus Goal</div>
+                <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>2.5h / 3.2h today</div>
+              </div>
             </div>
-            <div style={{ height: 8, background: 'var(--bg-secondary)', borderRadius: 99, overflow: 'hidden' }}>
-              <div style={{ width: `${((user?.xp || 3650) / 5000) * 100}%`, height: '100%', background: 'linear-gradient(90deg, var(--accent), #FF8555)', borderRadius: 99 }} />
-            </div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 6, display: 'flex', alignItems: 'center', gap: 4 }}>
-              <Award size={13} /> Complete 1 more Pomodoro to gain +50 XP
+
+            {/* Level & XP Progress Card */}
+            <div style={{ background: 'var(--bg-card-solid)', padding: '1rem 1.25rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', minWidth: 230 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8125rem', fontWeight: 700, marginBottom: 6 }}>
+                <span>Progress to Lvl {(user?.level || 5) + 1}</span>
+                <span style={{ color: 'var(--accent)' }}>{user?.xp || 3650} / 5000 XP</span>
+              </div>
+              <div style={{ height: 8, background: 'var(--bg-secondary)', borderRadius: 99, overflow: 'hidden' }}>
+                <div style={{ width: `${((user?.xp || 3650) / 5000) * 100}%`, height: '100%', background: 'var(--gradient-brand)', borderRadius: 99 }} />
+              </div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 6, display: 'flex', alignItems: 'center', gap: 4 }}>
+                <Award size={13} color="var(--accent-2)" /> Complete 1 more Pomodoro to gain +50 XP
+              </div>
             </div>
           </div>
         </div>
