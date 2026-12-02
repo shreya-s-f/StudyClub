@@ -237,3 +237,44 @@ input,textarea,select { font-family: var(--font-body); outline: none; }
     grid-template-columns: 1fr;
   }
 }
+
+.ai-markdown {
+  text-align: justify;
+  word-break: break-word;
+}
+.ai-markdown p {
+  margin: 0.5rem 0;
+  line-height: 1.65;
+}
+.ai-markdown p:first-child { margin-top: 0; }
+.ai-markdown p:last-child { margin-bottom: 0; }
+.ai-markdown ul,
+.ai-markdown ol {
+  padding-left: 1.4rem;
+  margin: 0.5rem 0;
+}
+.ai-markdown li {
+  margin: 0.3rem 0;
+  line-height: 1.6;
+  text-align: left;
+}
+.ai-markdown h1,
+.ai-markdown h2,
+.ai-markdown h3,
+.ai-markdown h4 {
+  margin: 0.65rem 0 0.35rem;
+  text-align: left;
+}
+.ai-markdown pre {
+  margin: 0.65rem 0;
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  overflow-x: auto;
+  text-align: left;
+}
+.ai-markdown code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}
