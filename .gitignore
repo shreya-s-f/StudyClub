@@ -7,3 +7,7 @@ dist/
 .gemini/
 .vscode/
 .DS_Store
+server/data/
+*.db
+*.db-shm
+*.db-wal
