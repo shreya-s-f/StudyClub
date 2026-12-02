@@ -252,6 +252,81 @@ export function getLeaderboard(req, res) {
   res.json({ leaderboard })
 }
 
+const WEEK_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+
+function getTodayDayKey() {
+  const jsDay = new Date().getDay() // 0 = Sun, 1 = Mon ... 6 = Sat
+  return WEEK_DAYS[jsDay === 0 ? 6 : jsDay - 1]
+}
+
+function buildWeeklyPayload(userId) {
+  const rows = db.prepare(`
+    SELECT day_key, hours
+    FROM study_sessions
+    WHERE user_id = ?
+  `).all(userId)
+
+  const byDay = Object.fromEntries(rows.map(r => [r.day_key, Number(r.hours) || 0]))
+  const days = WEEK_DAYS.map(day => ({
+    day,
+    hours: Number((byDay[day] || 0).toFixed(2))
+  }))
+  const totalHours = Number(days.reduce((sum, d) => sum + d.hours, 0).toFixed(2))
+  const maxHours = Math.max(...days.map(d => d.hours))
+  const peakDay = maxHours > 0 ? days.find(d => d.hours === maxHours)?.day || null : null
+
+  return { days, totalHours, peakDay }
+}
+
+function addStudyHoursForDay(userId, dayKey, addedHours) {
+  const now = new Date().toISOString()
+  const existing = db.prepare(`
+    SELECT id, hours FROM study_sessions WHERE user_id = ? AND day_key = ?
+  `).get(userId, dayKey)
+
+  if (existing) {
+    const nextHours = Math.min(24, Number((Number(existing.hours || 0) + addedHours).toFixed(2)))
+    db.prepare(`
+      UPDATE study_sessions SET hours = ?, updated_at = ? WHERE id = ?
+    `).run(nextHours, now, existing.id)
+  } else {
+    const nextHours = Math.min(24, Number(addedHours.toFixed(2)))
+    db.prepare(`
+      INSERT INTO study_sessions (id, user_id, day_key, hours, updated_at)
+      VALUES (?, ?, ?, ?, ?)
+    `).run(`ss-${userId}-${dayKey}`, userId, dayKey, nextHours, now)
+  }
+}
+
+export function getWeeklyStudyHours(req, res) {
+  res.json(buildWeeklyPayload(req.user.id))
+}
+
+export function logStudyHours(req, res) {
+  const day = req.body?.day || getTodayDayKey()
+  if (!WEEK_DAYS.includes(day)) {
+    return res.status(400).json({ error: 'Invalid day. Must be Mon through Sun.' })
+  }
+
+  const addedHours = Number(req.body?.hours)
+  if (!Number.isFinite(addedHours) || addedHours <= 0 || addedHours > 16) {
+    return res.status(400).json({ error: 'Hours must be between 0.1 and 16.' })
+  }
+
+  const now = new Date().toISOString()
+  addStudyHoursForDay(req.user.id, day, addedHours)
+
+  db.prepare(`
+    UPDATE users
+    SET total_hours = ROUND(total_hours + ?, 2),
+        xp = xp + ?,
+        updated_at = ?
+    WHERE id = ?
+  `).run(Number(addedHours.toFixed(2)), Math.round(addedHours * 20), now, req.user.id)
+
+  res.json({ ok: true, ...buildWeeklyPayload(req.user.id) })
+}
+
 export function recordPomodoroSession(req, res) {
   const durationMinutes = Math.max(1, Number(req.body?.durationMinutes) || 25)
   const addedHours = Number((durationMinutes / 60).toFixed(2))
@@ -266,5 +341,7 @@ export function recordPomodoroSession(req, res) {
     WHERE id = ?
   `).run(addedHours, now, req.user.id)
 
-  res.json({ ok: true, addedHours })
+  addStudyHoursForDay(req.user.id, getTodayDayKey(), addedHours)
+
+  res.json({ ok: true, addedHours, ...buildWeeklyPayload(req.user.id) })
 }
