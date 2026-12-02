@@ -157,18 +157,37 @@ export default function PlannerPage() {
     n.content?.toLowerCase().includes(noteSearch.toLowerCase())
   )
 
+  const handleExportTasksCSV = () => {
+    try {
+      const headers = ['Title,Priority,Status,DueDate']
+      const rows = tasks.map(t => `"${(t.title || '').replace(/"/g, '""')}",${t.priority || 'medium'},${t.status || 'todo'},${t.due_date || ''}`)
+      const csv = [...headers, ...rows].join('\n')
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = 'StudyClub_Tasks_Schedule.csv'
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      toast.success('Exported study tasks to CSV!')
+    } catch {
+      toast.error('Could not export CSV')
+    }
+  }
+
   return (
     <div style={{ display: 'grid', gap: '1.75rem' }}>
       {/* ── HEADER ── */}
-      <div className="card" style={{ padding: '1.5rem', background: 'var(--bg-card)' }}>
+      <div className="card" style={{ padding: '1.5rem', background: 'var(--gradient-soft)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
           <div>
             <h1 style={{ fontSize: '1.75rem', fontWeight: 800 }}>Planner & Focus Suite</h1>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-              Manage your tasks, run Pomodoro focus cycles, schedule events, and organize study notes.
+              Manage your tasks, run Pomodoro focus cycles, track exam countdowns, and organize study notes.
             </p>
           </div>
-          <div style={{ display: 'flex', gap: 10 }}>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button type="button" onClick={() => setShowTaskModal(true)} className="btn btn-primary">
               <Plus size={16} /> New Task
             </button>
@@ -177,6 +196,9 @@ export default function PlannerPage() {
             </button>
             <button type="button" onClick={() => setShowNoteModal(true)} className="btn btn-secondary">
               <BookOpen size={16} /> Create Note
+            </button>
+            <button type="button" onClick={handleExportTasksCSV} className="btn btn-secondary">
+              Export CSV
             </button>
           </div>
         </div>
