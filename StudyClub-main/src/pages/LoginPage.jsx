@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom'
+import activeClubPreviewImg from '../assets/active-club-preview.png'
 import {
   BookOpen,
   Sparkles,
@@ -160,74 +161,85 @@ export default function LoginPage() {
   }
 
   return (
-    <main
-      style={{
-        minHeight: '100vh',
-        display: 'grid',
-        gridTemplateColumns: '1fr 1fr',
-        background: 'var(--bg-primary)'
-      }}
-      className="login-grid"
-    >
-      {/* ── LEFT COLUMN: BRAND & SHOWCASE ── */}
-      <div
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'transparent' }}>
+      <main
         style={{
-          background: portalMode === 'admin'
-            ? 'linear-gradient(135deg, #161513 0%, #291A14 50%, #1A1412 100%)'
-            : 'linear-gradient(135deg, #1A1814 0%, #2D2A24 100%)',
-          color: 'white',
-          padding: '4rem 3rem',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
-          position: 'relative',
-          overflow: 'hidden',
-          transition: 'background 0.3s ease'
+          flex: 1,
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
+          background: 'transparent'
         }}
+        className="login-grid"
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 12,
-              background: portalMode === 'admin' ? '#FF4D4D' : 'var(--accent)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: 'var(--shadow-md)'
-            }}
-          >
-            {portalMode === 'admin' ? <Shield size={24} color="white" /> : <BookOpen size={24} color="white" />}
+        {/* ── LEFT COLUMN: BRAND & SHOWCASE ── */}
+        <div
+          style={{
+            background: portalMode === 'admin'
+              ? 'linear-gradient(135deg, rgba(252, 231, 243, 0.94) 0%, rgba(255, 255, 255, 0.94) 55%, rgba(238, 242, 255, 0.94) 100%)'
+              : 'linear-gradient(135deg, rgba(252, 231, 243, 0.90) 0%, rgba(255, 255, 255, 0.92) 50%, rgba(224, 242, 254, 0.90) 100%)',
+            backdropFilter: 'blur(16px)',
+            WebkitBackdropFilter: 'blur(16px)',
+            borderRight: '1px solid var(--border)',
+            color: 'var(--text-primary)',
+            padding: '3.5rem 3rem',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            position: 'relative',
+            overflow: 'hidden',
+            transition: 'background 0.3s ease'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 12,
+                  background: portalMode === 'admin' ? 'linear-gradient(135deg, #EC4899, #6366F1)' : 'var(--gradient-brand)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  boxShadow: 'var(--shadow-md)'
+                }}
+              >
+                {portalMode === 'admin' ? <Shield size={24} color="white" /> : <BookOpen size={24} color="white" />}
+              </div>
+              <div>
+                <h2 style={{ fontSize: '1.5rem', fontWeight: 800 }}>
+                  Study<span className="gradient-text">Club</span>
+                </h2>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                  {portalMode === 'admin' ? 'Security & Administration Console' : 'Collaborative Student Platform'}
+                </span>
+              </div>
+            </div>
+            <Link to="/about" className="btn btn-secondary" style={{ fontSize: '0.8rem', padding: '7px 14px' }}>
+              <BookOpen size={14} /> Explore Project Guide
+            </Link>
           </div>
-          <div>
-            <h2 style={{ fontSize: '1.5rem', fontWeight: 800 }}>StudyClub</h2>
-            <span style={{ fontSize: '0.75rem', color: '#A09D96' }}>
-              {portalMode === 'admin' ? 'Security & Administration Console' : 'Collaborative Student Platform'}
-            </span>
-          </div>
-        </div>
 
-        <div>
-          <div style={{ marginBottom: 16 }}>
-            {portalMode === 'admin' ? (
-              <span className="badge" style={{ background: 'rgba(255, 77, 77, 0.2)', color: '#FF7B7B', border: '1px solid rgba(255, 77, 77, 0.4)' }}>
-                🛡️ Privileged Administrator Portal
-              </span>
-            ) : (
-              <span className="badge badge-accent">Collaborative Learning Platform</span>
-            )}
-          </div>
+          <div style={{ margin: '2rem 0' }}>
+            <div style={{ marginBottom: 16 }}>
+              {portalMode === 'admin' ? (
+                <span className="badge badge-purple" style={{ border: '1px solid rgba(99, 102, 241, 0.3)' }}>
+                  🛡️ Privileged Administrator Portal
+                </span>
+              ) : (
+                <span className="badge badge-pink">✨ Collaborative Learning Platform</span>
+              )}
+            </div>
 
-          <h1 style={{ fontSize: '2.6rem', fontWeight: 800, lineHeight: 1.15, marginBottom: '1.25rem' }}>
-            {portalMode === 'admin'
-              ? (isSignUp ? 'Register Unique Administrator Account' : 'Administrator Sign In & Oversight')
-              : (isSignUp ? 'Sign Up to Start Learning Together' : 'Welcome Back to StudyClub')}
-          </h1>
+            <h1 style={{ fontSize: '2.5rem', fontWeight: 800, lineHeight: 1.15, marginBottom: '1.25rem', color: 'var(--text-primary)' }}>
+              {portalMode === 'admin'
+                ? (isSignUp ? 'Register Unique Administrator Account' : 'Administrator Sign In & Oversight')
+                : (isSignUp ? 'Sign Up to Start Learning Together' : 'Welcome Back to StudyClub')}
+            </h1>
 
-          <p style={{ fontSize: '1.05rem', color: '#C8C4BA', maxWidth: 490, marginBottom: '2.5rem' }}>
-            {portalMode === 'admin'
-              ? 'Administrator accounts require a unique system username, strong credentials, and authorization passcode to manage clubs, members, broadcasts, and security audit logs.'
+            <p style={{ fontSize: '1.02rem', color: 'var(--text-secondary)', maxWidth: 490, marginBottom: '2rem' }}>
+              {portalMode === 'admin'
+                ? 'Administrator accounts require a unique system username, strong credentials, and authorization passcode to manage clubs, members, broadcasts, and security audit logs.'
               : 'Join virtual study rooms, generate instant AI flashcards and practice quizzes, track your Pomodoro focus, and organize your study tasks.'}
           </p>
 
@@ -235,38 +247,38 @@ export default function LoginPage() {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.25rem' }}>
             {portalMode === 'admin' ? (
               <>
-                <div style={{ padding: '1.25rem', background: 'rgba(255,255,255,0.06)', borderRadius: 16, border: '1px solid rgba(255,255,255,0.1)' }}>
-                  <ShieldCheck size={22} color="#FF7B7B" style={{ marginBottom: 8 }} />
-                  <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>Full User Moderation</div>
-                  <div style={{ fontSize: '0.8rem', color: '#A09D96' }}>Promote, suspend, or manage accounts</div>
+                <div className="card" style={{ padding: '1.25rem', background: 'var(--bg-card-solid)', borderRadius: 16, border: '1px solid var(--border)' }}>
+                  <ShieldCheck size={22} color="#EC4899" style={{ marginBottom: 8 }} />
+                  <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)' }}>Full User Moderation</div>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Promote, suspend, or manage accounts</div>
                 </div>
-                <div style={{ padding: '1.25rem', background: 'rgba(255,255,255,0.06)', borderRadius: 16, border: '1px solid rgba(255,255,255,0.1)' }}>
-                  <KeyRound size={22} color="var(--accent)" style={{ marginBottom: 8 }} />
-                  <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>Unique Username Security</div>
-                  <div style={{ fontSize: '0.8rem', color: '#A09D96' }}>Audit trails with unique identity</div>
+                <div className="card" style={{ padding: '1.25rem', background: 'var(--bg-card-solid)', borderRadius: 16, border: '1px solid var(--border-blue)' }}>
+                  <KeyRound size={22} color="var(--accent-2)" style={{ marginBottom: 8 }} />
+                  <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)' }}>Unique Username Security</div>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Audit trails with unique identity</div>
                 </div>
               </>
             ) : (
               <>
-                <div style={{ padding: '1.25rem', background: 'rgba(255,255,255,0.06)', borderRadius: 16, border: '1px solid rgba(255,255,255,0.1)' }}>
+                <div className="card" style={{ padding: '1.25rem', background: 'var(--bg-card-solid)', borderRadius: 16, border: '1px solid var(--border)' }}>
                   <Sparkles size={22} color="var(--accent)" style={{ marginBottom: 8 }} />
-                  <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>AI Study Companion</div>
-                  <div style={{ fontSize: '0.8rem', color: '#A09D96' }}>Instant explanations & quiz generation</div>
+                  <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)' }}>AI Study Companion</div>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Instant explanations & quiz generation</div>
                 </div>
-                <div style={{ padding: '1.25rem', background: 'rgba(255,255,255,0.06)', borderRadius: 16, border: '1px solid rgba(255,255,255,0.1)' }}>
+                <div className="card" style={{ padding: '1.25rem', background: 'var(--bg-card-solid)', borderRadius: 16, border: '1px solid var(--border-blue)' }}>
                   <Users size={22} color="var(--accent-2)" style={{ marginBottom: 8 }} />
-                  <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>Study Rooms</div>
-                  <div style={{ fontSize: '0.8rem', color: '#A09D96' }}>Collaborative rooms & group chat</div>
+                  <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)' }}>Study Rooms</div>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Collaborative rooms & group chat</div>
                 </div>
               </>
             )}
           </div>
-        </div>
+          </div>
 
-        <div style={{ fontSize: '0.85rem', color: '#7E7A73', display: 'flex', alignItems: 'center', gap: 6 }}>
-          <ShieldCheck size={16} /> Secure Authentication • Unique Username Verification • Audit Logging
+          <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6, marginTop: '1.5rem' }}>
+            <ShieldCheck size={16} color="var(--accent-2)" /> Secure Authentication • Unique Username Verification • Audit Logging
+          </div>
         </div>
-      </div>
 
       {/* ── RIGHT COLUMN: AUTHENTICATION FORM ── */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2.5rem 2rem', overflowY: 'auto' }}>
@@ -761,9 +773,64 @@ export default function LoginPage() {
                 </button>
               </span>
             )}
+            </div>
           </div>
         </div>
-      </div>
-    </main>
+      </main>
+
+      {/* ── BOTTOM SPOTLIGHT BAR WITH ATTACHED PHOTO ── */}
+      <footer
+        style={{
+          background: 'rgba(255, 255, 255, 0.88)',
+          backdropFilter: 'blur(14px)',
+          WebkitBackdropFilter: 'blur(14px)',
+          borderTop: '1px solid var(--border)',
+          padding: '1.5rem 2.5rem',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '1.25rem'
+        }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span className="badge badge-pink">Featured Live Club</span>
+            <span className="badge badge-blue">Code: QUANTUM42</span>
+          </div>
+          <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+            Study Together in Real-Time — <span className="gradient-text">Quantum Physics Guild</span>
+          </div>
+          <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+            Sign in or sign up above to join active study rooms, AI flashcards, quizzes, and academic planners.
+          </div>
+        </div>
+
+        <div
+          style={{
+            background: '#FFFFFF',
+            border: '1px solid var(--border-blue)',
+            borderRadius: '14px',
+            padding: '0.5rem 0.75rem',
+            boxShadow: 'var(--shadow-sm)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12
+          }}
+        >
+          <img
+            src={activeClubPreviewImg}
+            alt="Active Club — Quantum Physics Guild"
+            style={{
+              height: 72,
+              width: 'auto',
+              borderRadius: '8px',
+              display: 'block',
+              objectFit: 'contain'
+            }}
+          />
+        </div>
+      </footer>
+    </div>
   )
 }
