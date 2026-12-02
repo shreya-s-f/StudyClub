@@ -301,13 +301,13 @@ export default function AdminPage() {
   const completionRate = tasksList.length > 0 ? Math.round((completedTasks / tasksList.length) * 100) : 0
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem', maxWidth: 1300, margin: '0 auto', width: '100%' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem', width: '100%' }}>
       {/* ── HEADER BANNER ── */}
       <div
         className="card"
         style={{
           padding: '2rem',
-          background: 'linear-gradient(135deg, rgba(232, 82, 26, 0.08) 0%, rgba(74, 58, 255, 0.08) 100%)',
+          background: 'var(--gradient-soft)',
           border: '1px solid var(--border)',
           display: 'flex',
           flexWrap: 'wrap',
@@ -322,7 +322,7 @@ export default function AdminPage() {
               width: 56,
               height: 56,
               borderRadius: 16,
-              background: 'linear-gradient(135deg, var(--accent), #FF6B35)',
+              background: 'var(--gradient-brand)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
