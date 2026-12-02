@@ -118,7 +118,7 @@ export default function ProfilePage() {
     setSubjects(subjects.filter((s) => s !== sub))
   }
 
-  const handleSaveProfile = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault()
     if (!name.trim()) {
       toast.error('Full name cannot be empty')
@@ -132,7 +132,7 @@ export default function ProfilePage() {
     }
 
     if (cleanUsername !== (user?.username || '').toLowerCase()) {
-      const check = checkUsernameAvailability(cleanUsername)
+      const check = await checkUsernameAvailability(cleanUsername)
       if (!check.available) {
         toast.error(check.message)
         return
@@ -141,7 +141,7 @@ export default function ProfilePage() {
 
     setSaving(true)
     try {
-      updateUserProfile({
+      await updateUserProfile({
         name: name.trim(),
         username: cleanUsername,
         email: email.trim(),
@@ -156,8 +156,8 @@ export default function ProfilePage() {
         subjects
       })
       toast.success('Profile & customizations saved!')
-    } catch {
-      toast.error('Failed to update profile')
+    } catch (err) {
+      toast.error(err?.message || 'Failed to update profile')
     } finally {
       setSaving(false)
     }

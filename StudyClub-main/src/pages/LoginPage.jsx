@@ -31,7 +31,7 @@ export default function LoginPage() {
   const [portalMode, setPortalMode] = useState('student')
 
   // Sign Up vs Sign In Tab
-  const [isSignUp, setIsSignUp] = useState(!hasRegisteredUsers())
+  const [isSignUp, setIsSignUp] = useState(false)
 
   // Form Fields
   const [name, setName] = useState('')
@@ -41,7 +41,7 @@ export default function LoginPage() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [major, setMajor] = useState('Computer Science & AI')
   const [department, setDepartment] = useState('Platform Operations')
-  const [adminPasscode, setAdminPasscode] = useState('ADMIN2026')
+  const [adminPasscode, setAdminPasscode] = useState('')
 
   // Password Visibility
   const [showPassword, setShowPassword] = useState(false)
@@ -49,27 +49,26 @@ export default function LoginPage() {
   // Real-time username validation status
   const [usernameStatus, setUsernameStatus] = useState(null)
 
+  useEffect(() => {
+    hasRegisteredUsers().then((exists) => {
+      if (!exists) setIsSignUp(true)
+    })
+  }, [])
+
   // Live validate username as user types
   useEffect(() => {
     if (!isSignUp || !username.trim()) {
       setUsernameStatus(null)
       return
     }
-    const timer = setTimeout(() => {
-      const res = checkUsernameAvailability(username)
+    const timer = setTimeout(async () => {
+      const res = await checkUsernameAvailability(username)
       setUsernameStatus(res)
     }, 250)
     return () => clearTimeout(timer)
   }, [username, isSignUp])
 
-  const handleQuickDemoAdmin = () => {
-    setEmail('superadmin')
-    setPassword('admin123')
-    setIsSignUp(false)
-    toast('⚡ Demo Admin credentials filled!', { icon: '🔑' })
-  }
-
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
 
     const isAdmin = portalMode === 'admin'
@@ -105,13 +104,13 @@ export default function LoginPage() {
         return
       }
 
-      if (isAdmin && adminPasscode.trim().toUpperCase() !== 'ADMIN2026') {
-        toast.error('Invalid Admin Passcode! Use "ADMIN2026" to authorize administrator registration.')
+      if (isAdmin && !adminPasscode.trim()) {
+        toast.error('Administrator security passcode is required.')
         return
       }
 
       try {
-        const newUser = signup({
+        const newUser = await signup({
           name,
           username,
           email,
@@ -122,7 +121,7 @@ export default function LoginPage() {
           adminPasscode: isAdmin ? adminPasscode : undefined
         })
 
-        if (isAdmin) {
+        if (newUser.role === 'admin') {
           toast.success(`🎉 Administrator @${newUser.username} created successfully! Welcome to Admin Console.`)
           navigate('/admin')
         } else {
@@ -140,7 +139,7 @@ export default function LoginPage() {
       }
 
       try {
-        const loggedUser = login({
+        const loggedUser = await login({
           identifier: email,
           password,
           asAdmin: isAdmin
@@ -429,7 +428,7 @@ export default function LoginPage() {
 
               <button
                 type="button"
-                onClick={() => setPortalMode('admin')}
+                onClick={() => { setPortalMode('admin'); setIsSignUp(false) }}
                 style={{
                   padding: '9px 12px',
                   borderRadius: 8,
@@ -439,8 +438,8 @@ export default function LoginPage() {
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: 6,
-                  background: portalMode === 'admin' ? '#FF4D4D' : 'transparent',
-                  color: portalMode === 'admin' ? 'white' : 'var(--text-secondary)',
+                  background: portalMode === 'admin' ? '#FBCFE8' : 'transparent',
+                  color: portalMode === 'admin' ? '#9D174D' : 'var(--text-secondary)',
                   boxShadow: portalMode === 'admin' ? 'var(--shadow-sm)' : 'none',
                   transition: 'all var(--transition)'
                 }}
@@ -450,83 +449,58 @@ export default function LoginPage() {
             </div>
           </div>
 
-          {/* 2. SIGN IN vs SIGN UP TABS */}
-          <div
-            style={{
-              display: 'flex',
-              background: 'var(--bg-primary)',
-              padding: 4,
-              borderRadius: 10,
-              marginBottom: '1.5rem',
-              border: '1px solid var(--border)'
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => setIsSignUp(true)}
-              style={{
-                flex: 1,
-                padding: '8px',
-                borderRadius: 7,
-                fontSize: '0.85rem',
-                fontWeight: 700,
-                background: isSignUp ? 'var(--bg-card)' : 'transparent',
-                color: isSignUp ? 'var(--text-primary)' : 'var(--text-muted)',
-                boxShadow: isSignUp ? 'var(--shadow-sm)' : 'none',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 6
-              }}
-            >
-              <UserPlus size={15} /> {portalMode === 'admin' ? 'Admin Sign Up' : 'Student Sign Up'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsSignUp(false)}
-              style={{
-                flex: 1,
-                padding: '8px',
-                borderRadius: 7,
-                fontSize: '0.85rem',
-                fontWeight: 700,
-                background: !isSignUp ? 'var(--bg-card)' : 'transparent',
-                color: !isSignUp ? 'var(--text-primary)' : 'var(--text-muted)',
-                boxShadow: !isSignUp ? 'var(--shadow-sm)' : 'none',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 6
-              }}
-            >
-              <LogIn size={15} /> Sign In
-            </button>
-          </div>
-
-          {/* Admin Notice Box */}
-          {portalMode === 'admin' && (
+          {/* 2. SIGN IN vs SIGN UP TABS (Student Portal only; Admin Portal is real Sign In only) */}
+          {portalMode === 'student' && (
             <div
               style={{
-                padding: '10px 14px',
-                borderRadius: 10,
-                background: 'rgba(255, 77, 77, 0.08)',
-                border: '1px solid rgba(255, 77, 77, 0.25)',
-                marginBottom: '1.25rem',
-                fontSize: '0.8rem',
                 display: 'flex',
-                gap: 10,
-                alignItems: 'flex-start'
+                background: 'var(--bg-primary)',
+                padding: 4,
+                borderRadius: 10,
+                marginBottom: '1.5rem',
+                border: '1px solid var(--border)'
               }}
             >
-              <ShieldCheck size={18} color="#FF4D4D" style={{ marginTop: 2, flexShrink: 0 }} />
-              <div>
-                <strong style={{ color: '#FF4D4D' }}>Administrator Verification</strong>
-                <p style={{ margin: '2px 0 0', color: 'var(--text-secondary)' }}>
-                  {isSignUp
-                    ? 'Unique username & security passcode (ADMIN2026) required for privileged administrator registration.'
-                    : 'Sign in with your administrator username or email.'}
-                </p>
-              </div>
+              <button
+                type="button"
+                onClick={() => setIsSignUp(true)}
+                style={{
+                  flex: 1,
+                  padding: '8px',
+                  borderRadius: 7,
+                  fontSize: '0.85rem',
+                  fontWeight: 700,
+                  background: isSignUp ? 'var(--bg-card)' : 'transparent',
+                  color: isSignUp ? 'var(--text-primary)' : 'var(--text-muted)',
+                  boxShadow: isSignUp ? 'var(--shadow-sm)' : 'none',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6
+                }}
+              >
+                <UserPlus size={15} /> Student Sign Up
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsSignUp(false)}
+                style={{
+                  flex: 1,
+                  padding: '8px',
+                  borderRadius: 7,
+                  fontSize: '0.85rem',
+                  fontWeight: 700,
+                  background: !isSignUp ? 'var(--bg-card)' : 'transparent',
+                  color: !isSignUp ? 'var(--text-primary)' : 'var(--text-muted)',
+                  boxShadow: !isSignUp ? 'var(--shadow-sm)' : 'none',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6
+                }}
+              >
+                <LogIn size={15} /> Sign In
+              </button>
             </div>
           )}
 
@@ -543,26 +517,6 @@ export default function LoginPage() {
                 : 'Enter your registered unique username or email and password.'}
             </p>
           </div>
-
-          {/* Quick Demo Admin Button on Sign In */}
-          {!isSignUp && portalMode === 'admin' && (
-            <button
-              type="button"
-              onClick={handleQuickDemoAdmin}
-              className="btn btn-secondary"
-              style={{
-                width: '100%',
-                marginBottom: '1.25rem',
-                padding: '8px 12px',
-                fontSize: '0.8rem',
-                borderColor: '#FF4D4D',
-                color: '#FF4D4D',
-                background: 'rgba(255, 77, 77, 0.05)'
-              }}
-            >
-              <Zap size={14} /> One-Click: Fill Demo Admin Credentials
-            </button>
-          )}
 
           {/* 3. THE FORM */}
           <form onSubmit={handleSubmit} style={{ display: 'grid', gap: '1rem' }}>
@@ -682,8 +636,8 @@ export default function LoginPage() {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder={
                     isSignUp
-                      ? (portalMode === 'admin' ? 'admin@studyclub.edu' : 'you@example.com')
-                      : 'superadmin or you@example.com'
+                      ? 'you@example.com'
+                      : (portalMode === 'admin' ? 'admin@studyclub.edu or username' : 'username or you@example.com')
                   }
                 />
               </div>
@@ -787,14 +741,9 @@ export default function LoginPage() {
                 </div>
 
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <label className="label" htmlFor="adminPasscode">
-                      Security Authorization Passcode
-                    </label>
-                    <span style={{ fontSize: '0.7rem', color: 'var(--accent)', fontWeight: 700 }}>
-                      Passcode: ADMIN2026
-                    </span>
-                  </div>
+                  <label className="label" htmlFor="adminPasscode">
+                    Security Authorization Passcode
+                  </label>
                   <div style={{ position: 'relative' }}>
                     <KeyRound
                       size={16}
@@ -802,12 +751,13 @@ export default function LoginPage() {
                     />
                     <input
                       id="adminPasscode"
+                      type="password"
                       className="input"
                       style={{ paddingLeft: 36, fontFamily: 'monospace', letterSpacing: '1px' }}
                       required
                       value={adminPasscode}
                       onChange={(e) => setAdminPasscode(e.target.value)}
-                      placeholder="ADMIN2026"
+                      placeholder="Enter admin security passcode"
                     />
                   </div>
                 </div>
@@ -845,42 +795,45 @@ export default function LoginPage() {
                 padding: '12px',
                 fontSize: '0.95rem',
                 marginTop: 6,
-                background: portalMode === 'admin' ? '#FF4D4D' : 'var(--accent)'
+                background: portalMode === 'admin' ? 'linear-gradient(135deg, #F9A8D4 0%, #F472B6 100%)' : 'var(--accent)',
+                color: portalMode === 'admin' ? '#831843' : 'white'
               }}
             >
               {isSignUp
-                ? (portalMode === 'admin' ? 'Register as Administrator 🛡️' : 'Sign Up & Create Account')
-                : (portalMode === 'admin' ? 'Sign In to Admin Console 🛡️' : 'Sign In')}
+                ? 'Sign Up & Create Account'
+                : (portalMode === 'admin' ? 'Sign In to Admin Console' : 'Sign In')}
               <ArrowRight size={18} />
             </button>
           </form>
 
-          {/* Toggle bottom link */}
-          <div style={{ marginTop: '1.5rem', textAlign: 'center', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-            {isSignUp ? (
-              <span>
-                Already have an account?{' '}
-                <button
-                  type="button"
-                  onClick={() => setIsSignUp(false)}
-                  style={{ color: portalMode === 'admin' ? '#FF4D4D' : 'var(--accent)', fontWeight: 700, background: 'none', border: 'none', cursor: 'pointer' }}
-                >
-                  Sign In here
-                </button>
-              </span>
-            ) : (
-              <span>
-                Don't have an account yet?{' '}
-                <button
-                  type="button"
-                  onClick={() => setIsSignUp(true)}
-                  style={{ color: portalMode === 'admin' ? '#FF4D4D' : 'var(--accent)', fontWeight: 700, background: 'none', border: 'none', cursor: 'pointer' }}
-                >
-                  {portalMode === 'admin' ? 'Register New Admin' : 'Sign Up here'}
-                </button>
-              </span>
-            )}
+          {/* Toggle bottom link (Student Portal only) */}
+          {portalMode === 'student' && (
+            <div style={{ marginTop: '1.5rem', textAlign: 'center', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+              {isSignUp ? (
+                <span>
+                  Already have an account?{' '}
+                  <button
+                    type="button"
+                    onClick={() => setIsSignUp(false)}
+                    style={{ color: 'var(--accent)', fontWeight: 700, background: 'none', border: 'none', cursor: 'pointer' }}
+                  >
+                    Sign In here
+                  </button>
+                </span>
+              ) : (
+                <span>
+                  Don't have an account yet?{' '}
+                  <button
+                    type="button"
+                    onClick={() => setIsSignUp(true)}
+                    style={{ color: 'var(--accent)', fontWeight: 700, background: 'none', border: 'none', cursor: 'pointer' }}
+                  >
+                    Sign Up here
+                  </button>
+                </span>
+              )}
             </div>
+          )}
           </div>
         </div>
       </main>
