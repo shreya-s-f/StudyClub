@@ -48,6 +48,21 @@ export default function PlannerPage() {
   const [noteSearch, setNoteSearch] = useState('')
   const [selectedNote, setSelectedNote] = useState(null)
 
+  // Exam Countdown State
+  const [exams, setExams] = useState(() => {
+    try {
+      const saved = localStorage.getItem('studyclub_exams')
+      return saved ? JSON.parse(saved) : [
+        { id: 1, subject: 'Quantum Physics Midterm', date: new Date(Date.now() + 6 * 86400000).toISOString().split('T')[0], readiness: 72 },
+        { id: 2, subject: 'Machine Learning & Neural Nets', date: new Date(Date.now() + 12 * 86400000).toISOString().split('T')[0], readiness: 60 }
+      ]
+    } catch {
+      return []
+    }
+  })
+  const [newExamSubject, setNewExamSubject] = useState('')
+  const [newExamDate, setNewExamDate] = useState(new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0])
+
   useEffect(() => {
     loadData()
   }, [])
@@ -179,6 +194,9 @@ export default function PlannerPage() {
           </button>
           <button type="button" onClick={() => setActiveTab('notes')} className={`tab-btn ${activeTab === 'notes' ? 'active' : ''}`}>
             <BookOpen size={16} style={{ display: 'inline', marginRight: 6 }} /> Notes Hub ({notes.length})
+          </button>
+          <button type="button" onClick={() => setActiveTab('exams')} className={`tab-btn ${activeTab === 'exams' ? 'active' : ''}`}>
+            🎯 Exam Countdown ({exams.length})
           </button>
         </div>
       </div>
@@ -394,6 +412,88 @@ export default function PlannerPage() {
             ) : (
               <div style={{ color: 'var(--text-muted)', textAlign: 'center', marginTop: 100 }}>Select a note to view</div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* ── TAB 5: EXAM COUNTDOWN TRACKER ── */}
+      {activeTab === 'exams' && (
+        <div style={{ display: 'grid', gap: '1.5rem' }}>
+          <div className="card" style={{ padding: '1.5rem', background: 'var(--gradient-soft)', border: '1px solid var(--border-blue)' }}>
+            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, marginBottom: 12 }}>🎯 Add Upcoming Exam</h3>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (!newExamSubject.trim()) return
+                const updated = [...exams, { id: Date.now(), subject: newExamSubject.trim(), date: newExamDate, readiness: 50 }]
+                setExams(updated)
+                try { localStorage.setItem('studyclub_exams', JSON.stringify(updated)) } catch {}
+                setNewExamSubject('')
+                toast.success('Exam added to countdown tracker!')
+              }}
+              style={{ display: 'grid', gridTemplateColumns: '2fr 1fr auto', gap: 10, alignItems: 'end' }}
+            >
+              <div>
+                <label className="label">Subject / Exam Name</label>
+                <input
+                  className="input"
+                  placeholder="e.g. Calculus II Final"
+                  value={newExamSubject}
+                  onChange={(e) => setNewExamSubject(e.target.value)}
+                  required
+                />
+              </div>
+              <div>
+                <label className="label">Exam Date</label>
+                <input
+                  type="date"
+                  className="input"
+                  value={newExamDate}
+                  onChange={(e) => setNewExamDate(e.target.value)}
+                  required
+                />
+              </div>
+              <button type="submit" className="btn btn-primary" style={{ height: 42 }}>
+                <Plus size={15} /> Track Exam
+              </button>
+            </form>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.25rem' }}>
+            {exams.map((exam) => {
+              const daysLeft = Math.max(0, Math.ceil((new Date(exam.date) - new Date()) / 86400000))
+              return (
+                <div key={exam.id} className="card card-hover" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                    <div>
+                      <h4 style={{ fontSize: '1.05rem', fontWeight: 800, margin: 0 }}>{exam.subject}</h4>
+                      <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Scheduled: {exam.date}</span>
+                    </div>
+                    <span className="badge badge-pink" style={{ fontWeight: 800 }}>{daysLeft} days left</span>
+                  </div>
+
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', fontWeight: 700, marginBottom: 4 }}>
+                      <span>Exam Readiness</span>
+                      <span style={{ color: 'var(--accent-2)' }}>{exam.readiness}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="100"
+                      value={exam.readiness}
+                      onChange={(e) => {
+                        const val = Number(e.target.value)
+                        const updated = exams.map(x => x.id === exam.id ? { ...x, readiness: val } : x)
+                        setExams(updated)
+                        try { localStorage.setItem('studyclub_exams', JSON.stringify(updated)) } catch {}
+                      }}
+                      style={{ width: '100%', accentColor: 'var(--accent)' }}
+                    />
+                  </div>
+                </div>
+              )
+            })}
           </div>
         </div>
       )}
