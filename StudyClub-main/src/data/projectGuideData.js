@@ -6,10 +6,10 @@
 export const PROJECT_METADATA = {
   name: 'StudyClub',
   tagline: 'Collaborative Learning & Productivity Platform for Students',
-  version: '2.0.0',
-  summary: 'StudyClub is an all-in-one web platform where students can study together in virtual rooms, stay focused with a Pomodoro timer, get instant homework help from AI, and keep their academic tasks neatly organized.',
+  version: '2.1.0',
+  summary: 'StudyClub is an all-in-one web platform with an interactive 3D study background where students can study together in virtual rooms, stay focused with a Pomodoro timer, generate AI study plans & quizzes, track exam countdowns, and keep academic tasks neatly organized.',
   targetAudience: 'College students, school students, self-learners, study groups, and academic communities.',
-  coreMission: 'Eliminate study distractions by uniting virtual study rooms, AI tutoring, task planning, and community leaderboards in a single easy-to-use web application.'
+  coreMission: 'Eliminate study distractions by uniting virtual study rooms, AI tutoring, exam tracking, task planning, and community leaderboards in a single easy-to-use web application.'
 }
 
 export const PROBLEM_STATEMENT = {
