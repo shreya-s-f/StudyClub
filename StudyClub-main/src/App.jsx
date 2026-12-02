@@ -14,6 +14,7 @@ import PlannerPage from './pages/PlannerPage'
 import AdminPage from './pages/AdminPage'
 import ProjectGuidePage from './pages/ProjectGuidePage'
 import AppLayout from './components/layout/AppLayout'
+import ThreeDBackground from './components/ThreeDBackground'
 
 const ProtectedRoute = ({ children }) => {
   const { user, loading } = useAuth()
@@ -89,7 +90,10 @@ export default function App() {
         <AuthProvider>
           <ClubProvider>
             <PomodoroProvider>
-              <AppRoutes />
+              <ThreeDBackground />
+              <div style={{ position: 'relative', zIndex: 1, minHeight: '100vh' }}>
+                <AppRoutes />
+              </div>
               <Toaster
                 position="bottom-right"
                 toastOptions={{
