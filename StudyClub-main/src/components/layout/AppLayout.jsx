@@ -19,7 +19,9 @@ import {
   Activity,
   ShieldCheck,
   Megaphone,
-  X
+  X,
+  User,
+  Settings
 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import { useTheme } from '../../contexts/ThemeContext'
@@ -106,6 +108,7 @@ export default function AppLayout() {
 
         {/* Current Signed-In User Profile Pill */}
         <div
+          onClick={() => navigate('/profile')}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -113,8 +116,11 @@ export default function AppLayout() {
             padding: '10px 12px',
             background: 'var(--bg-secondary)',
             borderRadius: 'var(--radius-md)',
-            border: '1px solid var(--border)'
+            border: '1px solid var(--border)',
+            cursor: 'pointer',
+            transition: 'border-color var(--transition)'
           }}
+          title="View & Edit Profile"
         >
           <img
             src={user?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80'}
@@ -275,6 +281,42 @@ export default function AppLayout() {
             )}
           </NavLink>
 
+          <NavLink
+            to="/profile"
+            style={({ isActive }) => ({
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+              padding: '0.75rem 1rem',
+              borderRadius: 'var(--radius-md)',
+              fontWeight: 600,
+              fontSize: '0.9rem',
+              color: isActive ? 'white' : 'var(--text-primary)',
+              background: isActive ? 'var(--accent)' : 'transparent'
+            })}
+          >
+            <User size={18} />
+            Profile
+          </NavLink>
+
+          <NavLink
+            to="/settings"
+            style={({ isActive }) => ({
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+              padding: '0.75rem 1rem',
+              borderRadius: 'var(--radius-md)',
+              fontWeight: 600,
+              fontSize: '0.9rem',
+              color: isActive ? 'white' : 'var(--text-primary)',
+              background: isActive ? 'var(--accent)' : 'transparent'
+            })}
+          >
+            <Settings size={18} />
+            Settings
+          </NavLink>
+
           <button
             type="button"
             onClick={() => setShowBadgesModal(true)}
@@ -295,17 +337,32 @@ export default function AppLayout() {
           </button>
         </nav>
 
-        {/* Active Study Club Shortcut */}
-        {activeClub && (
-          <div style={{ marginTop: 'auto', padding: '12px', background: 'var(--accent-soft)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-            <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--accent)', textTransform: 'uppercase', marginBottom: 4 }}>Active Club</div>
-            <div style={{ fontSize: '0.875rem', fontWeight: 700 }}>{activeClub.name}</div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Code: {activeClub.join_code}</div>
-          </div>
-        )}
+        {/* Bottom Section: Active Study Club directly above Theme Toggle */}
+        <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {activeClub && (
+            <div
+              onClick={() => navigate('/clubs')}
+              style={{
+                padding: '12px 14px',
+                background: 'var(--accent-soft)',
+                borderRadius: 'var(--radius-md)',
+                border: '1px solid var(--border)',
+                cursor: 'pointer',
+                transition: 'transform var(--transition), box-shadow var(--transition)'
+              }}
+              title="Open Active Study Club"
+            >
+              <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--accent)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 4 }}>
+                ACTIVE CLUB
+              </div>
+              <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}>{activeClub.name}</div>
+              <div className="font-mono" style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: 2 }}>
+                Code: {activeClub.join_code}
+              </div>
+            </div>
+          )}
 
-        {/* Theme Toggle Button */}
-        <div style={{ display: 'grid', gap: 6, marginTop: 'auto' }}>
+          {/* Theme Toggle Button */}
           <button type="button" onClick={toggleTheme} className="btn btn-secondary" style={{ width: '100%', justifyContent: 'flex-start' }}>
             {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
             {theme === 'dark' ? 'Light Mode' : 'Dark Mode'}

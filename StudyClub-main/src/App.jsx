@@ -13,6 +13,8 @@ import AIAssistantPage from './pages/AIAssistantPage'
 import PlannerPage from './pages/PlannerPage'
 import AdminPage from './pages/AdminPage'
 import ProjectGuidePage from './pages/ProjectGuidePage'
+import ProfilePage from './pages/ProfilePage'
+import SettingsPage from './pages/SettingsPage'
 import AppLayout from './components/layout/AppLayout'
 import ThreeDBackground from './components/ThreeDBackground'
 
@@ -75,6 +77,8 @@ const AppRoutes = () => {
         <Route path="/ai" element={<AIAssistantPage />} />
         <Route path="/planner" element={<PlannerPage />} />
         <Route path="/guide" element={<ProjectGuidePage />} />
+        <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/settings" element={<SettingsPage />} />
         <Route path="/admin" element={<AdminRoute><AdminPage /></AdminRoute>} />
       </Route>
       {/* Catch-all fallback route to prevent blank page on unknown paths */}
