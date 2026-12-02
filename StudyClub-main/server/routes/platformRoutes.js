@@ -14,6 +14,8 @@ import {
   createNote,
   deleteNote,
   getLeaderboard,
+  getWeeklyStudyHours,
+  logStudyHours,
   recordPomodoroSession
 } from '../controllers/platformController.js'
 
@@ -38,6 +40,8 @@ router.post('/notes', createNote)
 router.delete('/notes/:id', deleteNote)
 
 router.get('/leaderboard', getLeaderboard)
+router.get('/study-hours/weekly', getWeeklyStudyHours)
+router.post('/study-hours', logStudyHours)
 router.post('/pomodoro', recordPomodoroSession)
 
 export default router
