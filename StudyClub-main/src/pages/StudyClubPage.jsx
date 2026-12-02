@@ -39,6 +39,27 @@ export default function StudyClubPage() {
   // Virtual room controls
   const [micOn, setMicOn] = useState(false)
   const [camOn, setCamOn] = useState(true)
+  const [handRaised, setHandRaised] = useState(false)
+
+  // Shared study scratchpad (persisted per club)
+  const [scratchpad, setScratchpad] = useState('')
+  const [sharedLinks, setSharedLinks] = useState([
+    { id: 1, title: 'Quantum Mechanics Formula Sheet (PDF)', tag: 'Physics', addedBy: 'Alex Rivera' },
+    { id: 2, title: 'Transformer Architecture & Self-Attention Notes', tag: 'AI / CS', addedBy: 'Sophia Chen' },
+    { id: 3, title: 'Exam Past Papers & Solutions Archive', tag: 'Practice', addedBy: 'Dr. Maya Lin' }
+  ])
+  const [newResourceTitle, setNewResourceTitle] = useState('')
+
+  useEffect(() => {
+    if (activeClub?.id) {
+      try {
+        const saved = localStorage.getItem(`studyclub_pad_${activeClub.id}`)
+        setScratchpad(saved || `Welcome to ${activeClub.name} Shared Notes!\n• Key formulas & definitions\n• Exam topics to review together`)
+      } catch {
+        setScratchpad('')
+      }
+    }
+  }, [activeClub?.id])
 
   useEffect(() => {
     loadLeaderboard()
@@ -180,6 +201,9 @@ export default function StudyClubPage() {
             <button type="button" onClick={() => setActiveTab('chat')} className={`tab-btn ${activeTab === 'chat' ? 'active' : ''}`}>
               <MessageSquare size={16} style={{ display: 'inline', marginRight: 6 }} /> Group Chat ({currentClubMessages.length})
             </button>
+            <button type="button" onClick={() => setActiveTab('resources')} className={`tab-btn ${activeTab === 'resources' ? 'active' : ''}`}>
+              <BookOpen size={16} style={{ display: 'inline', marginRight: 6 }} /> Notes & Resources
+            </button>
             <button type="button" onClick={() => setActiveTab('leaderboard')} className={`tab-btn ${activeTab === 'leaderboard' ? 'active' : ''}`}>
               <Trophy size={16} style={{ display: 'inline', marginRight: 6 }} /> Club Leaderboard
             </button>
@@ -196,40 +220,40 @@ export default function StudyClubPage() {
                 {/* You */}
                 <div style={{
                   height: 200,
-                  background: camOn ? 'linear-gradient(135deg, #1A1814, #2A2720)' : 'var(--bg-primary)',
+                  background: camOn ? 'linear-gradient(135deg, #FCE7F3 0%, #FFFFFF 50%, #E0F2FE 100%)' : 'var(--bg-primary)',
                   borderRadius: 'var(--radius-md)',
                   border: '2px solid var(--accent)',
                   position: 'relative',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: 'white',
+                  color: 'var(--text-primary)',
                   overflow: 'hidden'
                 }}>
                   {camOn ? (
-                    <img src={user?.avatar} alt="You" style={{ width: 80, height: 80, borderRadius: '50%', border: '3px solid var(--accent)' }} />
+                    <img src={user?.avatar} alt="You" style={{ width: 82, height: 82, borderRadius: '50%', border: '3px solid var(--accent)', boxShadow: 'var(--shadow-md)' }} />
                   ) : (
                     <div style={{ textAlign: 'center', color: 'var(--text-muted)' }}>Camera Off</div>
                   )}
-                  <div style={{ position: 'absolute', bottom: 10, left: 10, background: 'rgba(0,0,0,0.6)', padding: '4px 10px', borderRadius: 99, fontSize: '0.75rem', color: 'white', fontWeight: 600 }}>
-                    You (Studying)
+                  <div style={{ position: 'absolute', bottom: 10, left: 10, background: 'rgba(255,255,255,0.9)', padding: '4px 10px', borderRadius: 99, fontSize: '0.75rem', color: 'var(--text-primary)', fontWeight: 700, border: '1px solid var(--border)' }}>
+                    You {handRaised ? '✋ Hand Raised' : '• Studying'}
                   </div>
                 </div>
 
                 {/* Peer 1 */}
                 <div style={{
                   height: 200,
-                  background: 'linear-gradient(135deg, #1E293B, #0F172A)',
+                  background: 'linear-gradient(135deg, #E0F2FE 0%, #FFFFFF 100%)',
                   borderRadius: 'var(--radius-md)',
-                  border: '1px solid var(--border)',
+                  border: '1px solid var(--border-blue)',
                   position: 'relative',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   overflow: 'hidden'
                 }}>
-                  <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80" alt="Alex Rivera" style={{ width: 80, height: 80, borderRadius: '50%', border: '3px solid var(--accent-2)' }} />
-                  <div style={{ position: 'absolute', bottom: 10, left: 10, background: 'rgba(0,0,0,0.6)', padding: '4px 10px', borderRadius: 99, fontSize: '0.75rem', color: 'white', fontWeight: 600 }}>
+                  <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80" alt="Alex Rivera" style={{ width: 82, height: 82, borderRadius: '50%', border: '3px solid var(--accent-2)', boxShadow: 'var(--shadow-md)' }} />
+                  <div style={{ position: 'absolute', bottom: 10, left: 10, background: 'rgba(255,255,255,0.9)', padding: '4px 10px', borderRadius: 99, fontSize: '0.75rem', color: 'var(--text-primary)', fontWeight: 700, border: '1px solid var(--border-blue)' }}>
                     Alex Rivera • 🟢 Focus Mode
                   </div>
                 </div>
@@ -237,7 +261,7 @@ export default function StudyClubPage() {
                 {/* Peer 2 */}
                 <div style={{
                   height: 200,
-                  background: 'linear-gradient(135deg, #312E81, #1E1B4B)',
+                  background: 'linear-gradient(135deg, #FCE7F3 0%, #EEF2FF 100%)',
                   borderRadius: 'var(--radius-md)',
                   border: '1px solid var(--border)',
                   position: 'relative',
@@ -246,15 +270,15 @@ export default function StudyClubPage() {
                   justifyContent: 'center',
                   overflow: 'hidden'
                 }}>
-                  <img src="https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=150&q=80" alt="Sophia Chen" style={{ width: 80, height: 80, borderRadius: '50%', border: '3px solid var(--accent-3)' }} />
-                  <div style={{ position: 'absolute', bottom: 10, left: 10, background: 'rgba(0,0,0,0.6)', padding: '4px 10px', borderRadius: 99, fontSize: '0.75rem', color: 'white', fontWeight: 600 }}>
+                  <img src="https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=150&q=80" alt="Sophia Chen" style={{ width: 82, height: 82, borderRadius: '50%', border: '3px solid var(--accent)', boxShadow: 'var(--shadow-md)' }} />
+                  <div style={{ position: 'absolute', bottom: 10, left: 10, background: 'rgba(255,255,255,0.9)', padding: '4px 10px', borderRadius: 99, fontSize: '0.75rem', color: 'var(--text-primary)', fontWeight: 700, border: '1px solid var(--border)' }}>
                     Sophia Chen • 🎧 Lo-Fi Focus
                   </div>
                 </div>
               </div>
 
               {/* Room Controls Bar */}
-              <div style={{ display: 'flex', justifyContent: 'center', gap: 16, background: 'var(--bg-primary)', padding: '12px', borderRadius: 'var(--radius-md)' }}>
+              <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 12, background: 'var(--bg-secondary)', padding: '12px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-blue)' }}>
                 <button
                   type="button"
                   onClick={() => setMicOn(p => !p)}
@@ -268,6 +292,16 @@ export default function StudyClubPage() {
                   className={`btn ${camOn ? 'btn-primary' : 'btn-secondary'}`}
                 >
                   {camOn ? <Video size={16} /> : <VideoOff size={16} />} {camOn ? 'Camera On' : 'Camera Off'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHandRaised(h => !h)
+                    toast.success(!handRaised ? '✋ Hand raised to ask a question!' : 'Hand lowered')
+                  }}
+                  className={`btn ${handRaised ? 'btn-primary' : 'btn-secondary'}`}
+                >
+                  ✋ {handRaised ? 'Lower Hand' : 'Raise Hand'}
                 </button>
               </div>
             </div>
