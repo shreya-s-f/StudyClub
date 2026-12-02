@@ -81,7 +81,7 @@ export default function DashboardPage() {
     const timer = setInterval(() => {
       setTimePeriod(getTimePeriod())
       setQuoteIndex((prev) => prev + 1)
-    }, 25000)
+    }, 12000)
     return () => clearInterval(timer)
   }, [])
 
@@ -181,48 +181,20 @@ export default function DashboardPage() {
               const pool = TIME_QUOTES[timePeriod.key] || TIME_QUOTES.morning
               const currentQuote = pool[quoteIndex % pool.length]
               return (
-                <div
+                <p
+                  className="font-quote"
                   style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 14,
-                    padding: '0.85rem 1.15rem',
-                    borderRadius: '14px',
-                    background: 'rgba(255, 255, 255, 0.72)',
-                    border: '1px solid var(--border)',
-                    borderLeft: '4px solid var(--accent)',
+                    color: 'var(--text-secondary)',
+                    fontStyle: 'italic',
+                    fontSize: '1.12rem',
+                    fontWeight: 600,
+                    lineHeight: 1.55,
                     maxWidth: 660,
-                    boxShadow: 'var(--shadow-sm)'
+                    margin: 0
                   }}
                 >
-                  <div style={{ flex: 1 }}>
-                    <p
-                      className="font-quote"
-                      style={{
-                        color: 'var(--text-primary)',
-                        fontStyle: 'italic',
-                        fontSize: '1.08rem',
-                        fontWeight: 600,
-                        lineHeight: 1.5,
-                        margin: 0
-                      }}
-                    >
-                      “{currentQuote.text}”
-                    </p>
-                    <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--accent)', marginTop: 4 }}>
-                      — {currentQuote.author}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setQuoteIndex((i) => i + 1)}
-                    className="btn btn-secondary"
-                    style={{ padding: '6px 10px', fontSize: '0.74rem', flexShrink: 0 }}
-                    title="Next motivational quote"
-                  >
-                    <Sparkles size={13} color="var(--accent)" /> New Quote
-                  </button>
-                </div>
+                  “{currentQuote.text}” <span style={{ fontStyle: 'normal', fontSize: '0.84rem', fontWeight: 700, color: 'var(--accent)', fontFamily: 'var(--font-body)' }}>— {currentQuote.author}</span>
+                </p>
               )
             })()}
           </div>

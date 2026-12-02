@@ -155,8 +155,8 @@ ${DEMO_CREDENTIALS.map(c => `- **${c.role}**: Username: \`${c.username}\`, Passw
         flexDirection: 'column',
         gap: '1.75rem',
         width: '100%',
-        maxWidth: isStandalone ? 1280 : 1380,
-        margin: '0 auto',
+        maxWidth: isStandalone ? 1280 : 'none',
+        margin: isStandalone ? '0 auto' : '0',
         padding: isStandalone ? '2rem 2.25rem 3rem' : '0'
       }}
     >

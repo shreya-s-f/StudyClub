@@ -279,24 +279,8 @@ export default function AppLayout() {
               background: isActive ? 'var(--accent)' : 'transparent'
             })}
           >
-            {({ isActive }) => (
-              <>
-                <BookOpen size={18} />
-                <span>Project Guide</span>
-                <span
-                  className="badge"
-                  style={{
-                    marginLeft: 'auto',
-                    background: isActive ? 'rgba(255,255,255,0.25)' : 'var(--accent-soft)',
-                    color: isActive ? 'white' : 'var(--accent)',
-                    fontSize: '0.65rem',
-                    fontWeight: 800
-                  }}
-                >
-                  INFO
-                </span>
-              </>
-            )}
+            <BookOpen size={18} />
+            Project Guide
           </NavLink>
 
           <button
@@ -626,7 +610,7 @@ export default function AppLayout() {
         )}
 
         {/* Page Content View */}
-        <main style={{ flex: 1, padding: isGuidePage ? '1.25rem 1.75rem 0' : '1.75rem 1.75rem 0', overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
+        <main style={{ flex: 1, padding: '1.75rem 1.75rem 0', overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
           <div style={{ flex: 1 }}>
             <Outlet />
           </div>
