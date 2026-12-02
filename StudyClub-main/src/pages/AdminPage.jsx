@@ -1,64 +1,70 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ShieldCheck,
   Users,
   BookOpen,
   CheckCircle2,
-  AlertTriangle,
   Search,
   UserPlus,
   Trash2,
-  ShieldAlert,
   ArrowUpDown,
   Download,
   RefreshCw,
-  Bell,
   Megaphone,
   Radio,
   Clock,
-  Sparkles,
-  Award,
-  Filter,
-  Check,
   X,
-  ExternalLink,
-  Key,
-  GraduationCap
+  GraduationCap,
+  Eye,
+  Edit3,
+  BarChart3,
+  AlertCircle,
+  PauseCircle,
+  PlayCircle,
+  Check
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
-import { db } from '../services/db'
+import { adminApi } from '../services/adminApi'
 import toast from 'react-hot-toast'
 
 export default function AdminPage() {
   const {
     user,
-    getAllUsers,
-    deleteUser,
-    updateUserRole,
-    updateUserStatus,
-    signup,
-    auditLogs,
-    clearAuditLogs,
-    announcements,
-    addAnnouncement,
-    toggleAnnouncement,
-    deleteAnnouncement,
-    checkUsernameAvailability
+    checkUsernameAvailability,
+    refreshAnnouncements
   } = useAuth()
 
-  // Data states
-  const [activeTab, setActiveTab] = useState('users') // 'users' | 'clubs' | 'announcements' | 'audit'
+  // Navigation & loading states
+  const [activeTab, setActiveTab] = useState('users') // 'users' | 'clubs' | 'announcements' | 'audit' | 'analytics'
+  const [loadingData, setLoadingData] = useState(true)
+  const [loadError, setLoadError] = useState('')
+
+  // Real backend data states
+  const [dashboardStats, setDashboardStats] = useState(null)
   const [usersList, setUsersList] = useState([])
   const [clubsList, setClubsList] = useState([])
-  const [tasksList, setTasksList] = useState([])
-  const [loadingData, setLoadingData] = useState(true)
+  const [announcementsList, setAnnouncementsList] = useState([])
+  const [auditLogsData, setAuditLogsData] = useState({
+    logs: [],
+    pagination: { page: 1, limit: 15, total: 0, totalPages: 1 },
+    filters: { actions: [], admins: [] }
+  })
+  const [analyticsData, setAnalyticsData] = useState(null)
 
   // Filters
   const [userSearch, setUserSearch] = useState('')
-  const [roleFilter, setRoleFilter] = useState('all') // 'all' | 'admin' | 'student'
-  const [statusFilter, setStatusFilter] = useState('all') // 'all' | 'active' | 'suspended'
+  const [roleFilter, setRoleFilter] = useState('all')
+  const [statusFilter, setStatusFilter] = useState('all')
   const [clubSearch, setClubSearch] = useState('')
+  const [clubStatusFilter, setClubStatusFilter] = useState('all')
+
+  // Audit Log Filters & Pagination
+  const [auditSearch, setAuditSearch] = useState('')
+  const [auditActionFilter, setAuditActionFilter] = useState('all')
+  const [auditAdminFilter, setAuditAdminFilter] = useState('all')
+  const [auditDateFilter, setAuditDateFilter] = useState('')
+  const [auditPage, setAuditPage] = useState(1)
 
   // New Admin Creation Modal
   const [showNewAdminModal, setShowNewAdminModal] = useState(false)
@@ -67,68 +73,145 @@ export default function AdminPage() {
   const [newAdminEmail, setNewAdminEmail] = useState('')
   const [newAdminPassword, setNewAdminPassword] = useState('')
   const [newAdminDepartment, setNewAdminDepartment] = useState('Platform Operations')
-  const [newAdminPasscode, setNewAdminPasscode] = useState('ADMIN2026')
+  const [newAdminPasscode, setNewAdminPasscode] = useState('')
   const [adminUsernameStatus, setAdminUsernameStatus] = useState(null)
 
-  // New Announcement Form
-  const [annTitle, setAnnTitle] = useState('')
-  const [annMessage, setAnnMessage] = useState('')
-  const [annType, setAnnType] = useState('info') // 'info' | 'warning' | 'success'
+  // User Details & Suspension Reason Modals
+  const [selectedUserDetail, setSelectedUserDetail] = useState(null)
+  const [suspendTargetUser, setSuspendTargetUser] = useState(null)
+  const [suspendReason, setSuspendReason] = useState('')
 
-  // New Club Modal
+  // Club Details & New Club Modals
+  const [selectedClubDetail, setSelectedClubDetail] = useState(null)
   const [showNewClubModal, setShowNewClubModal] = useState(false)
   const [newClubName, setNewClubName] = useState('')
   const [newClubDesc, setNewClubDesc] = useState('')
 
-  // Load all platform data
-  const loadPlatformData = async () => {
-    setLoadingData(true)
-    try {
-      const allUsers = getAllUsers()
-      const allClubs = await db.getClubs()
-      const allTasks = await db.getTasks()
+  // Announcements Form & Edit Modal
+  const [annTitle, setAnnTitle] = useState('')
+  const [annMessage, setAnnMessage] = useState('')
+  const [annType, setAnnType] = useState('info')
+  const [annAudience, setAnnAudience] = useState('All Users')
+  const [annTargetClubId, setAnnTargetClubId] = useState('')
+  const [editingAnn, setEditingAnn] = useState(null)
 
-      setUsersList(allUsers)
-      setClubsList(allClubs)
-      setTasksList(allTasks)
+  // Fetch audit logs with current filters/pagination
+  const fetchAuditLogs = useCallback(async (pageOverride) => {
+    try {
+      const data = await adminApi.getAuditLogs({
+        search: auditSearch,
+        action: auditActionFilter,
+        admin: auditAdminFilter,
+        date: auditDateFilter,
+        page: pageOverride ?? auditPage,
+        limit: 15
+      })
+      setAuditLogsData(data)
     } catch (err) {
-      toast.error('Failed to load admin records: ' + err.message)
+      toast.error(err.message || 'Unable to load audit logs.')
+    }
+  }, [auditSearch, auditActionFilter, auditAdminFilter, auditDateFilter, auditPage])
+
+  // Load all platform data from backend APIs
+  const loadPlatformData = useCallback(async () => {
+    setLoadingData(true)
+    setLoadError('')
+    try {
+      const [dashRes, usersRes, clubsRes, annRes, analyticsRes, auditRes] = await Promise.all([
+        adminApi.getDashboard(),
+        adminApi.getUsers({ search: userSearch, role: roleFilter, status: statusFilter }),
+        adminApi.getStudyClubs({ search: clubSearch, status: clubStatusFilter }),
+        adminApi.getAnnouncements(),
+        adminApi.getAnalytics(),
+        adminApi.getAuditLogs({
+          search: auditSearch,
+          action: auditActionFilter,
+          admin: auditAdminFilter,
+          date: auditDateFilter,
+          page: auditPage,
+          limit: 15
+        })
+      ])
+
+      setDashboardStats(dashRes)
+      setUsersList(usersRes.users || [])
+      setClubsList(clubsRes.clubs || [])
+      setAnnouncementsList(annRes.announcements || [])
+      setAnalyticsData(analyticsRes)
+      setAuditLogsData(auditRes)
+    } catch (err) {
+      const msg = err.message || 'Unable to load data. Try again.'
+      setLoadError(msg)
+      toast.error(msg)
     } finally {
       setLoadingData(false)
     }
-  }
+  }, [userSearch, roleFilter, statusFilter, clubSearch, clubStatusFilter, auditSearch, auditActionFilter, auditAdminFilter, auditDateFilter, auditPage])
 
   useEffect(() => {
     loadPlatformData()
   }, [])
 
-  // Check unique username availability in real-time
+  // Refetch users when user filters change
+  useEffect(() => {
+    const timer = setTimeout(async () => {
+      try {
+        const res = await adminApi.getUsers({ search: userSearch, role: roleFilter, status: statusFilter })
+        setUsersList(res.users || [])
+      } catch {
+        // handled on manual refresh
+      }
+    }, 200)
+    return () => clearTimeout(timer)
+  }, [userSearch, roleFilter, statusFilter])
+
+  // Refetch clubs when club filters change
+  useEffect(() => {
+    const timer = setTimeout(async () => {
+      try {
+        const res = await adminApi.getStudyClubs({ search: clubSearch, status: clubStatusFilter })
+        setClubsList(res.clubs || [])
+      } catch {
+        // handled on manual refresh
+      }
+    }, 200)
+    return () => clearTimeout(timer)
+  }, [clubSearch, clubStatusFilter])
+
+  // Refetch audit logs when audit filters/page change
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchAuditLogs()
+    }, 200)
+    return () => clearTimeout(timer)
+  }, [fetchAuditLogs])
+
+  // Check unique username availability in real-time for new admin modal
   useEffect(() => {
     if (!newAdminUsername.trim()) {
       setAdminUsernameStatus(null)
       return
     }
-    const timer = setTimeout(() => {
-      const res = checkUsernameAvailability(newAdminUsername)
+    const timer = setTimeout(async () => {
+      const res = await checkUsernameAvailability(newAdminUsername)
       setAdminUsernameStatus(res)
     }, 250)
     return () => clearTimeout(timer)
-  }, [newAdminUsername])
+  }, [newAdminUsername, checkUsernameAvailability])
 
-  // Handle Create Admin
-  const handleCreateAdmin = (e) => {
+  // Handle Create Admin (Authorized Admin Only)
+  const handleCreateAdmin = async (e) => {
     e.preventDefault()
     if (!adminUsernameStatus?.available) {
       toast.error(adminUsernameStatus?.message || 'Please provide a valid unique username.')
       return
     }
     try {
-      signup({
+      await adminApi.createAdmin({
         name: newAdminName,
         username: newAdminUsername,
         email: newAdminEmail,
         password: newAdminPassword,
-        role: 'admin',
         department: newAdminDepartment,
         adminPasscode: newAdminPasscode
       })
@@ -138,21 +221,32 @@ export default function AdminPage() {
       setNewAdminUsername('')
       setNewAdminEmail('')
       setNewAdminPassword('')
+      setNewAdminPasscode('')
       loadPlatformData()
     } catch (err) {
       toast.error(err.message)
     }
   }
 
+  // View User Details
+  const handleViewUserDetails = async (targetUser) => {
+    try {
+      const data = await adminApi.getUserById(targetUser.id)
+      setSelectedUserDetail(data)
+    } catch (err) {
+      toast.error(err.message || 'Unable to load user details.')
+    }
+  }
+
   // Handle Delete User
-  const handleDeleteUser = (targetUser) => {
+  const handleDeleteUser = async (targetUser) => {
     if (targetUser.id === user?.id) {
       toast.error('You cannot delete your own logged-in admin account!')
       return
     }
     if (window.confirm(`Are you sure you want to permanently delete user "${targetUser.name}" (@${targetUser.username})?`)) {
       try {
-        deleteUser(targetUser.id)
+        await adminApi.deleteUser(targetUser.id)
         toast.success(`User @${targetUser.username} removed.`)
         loadPlatformData()
       } catch (err) {
@@ -161,8 +255,8 @@ export default function AdminPage() {
     }
   }
 
-  // Handle Toggle Role
-  const handleToggleRole = (targetUser) => {
+  // Handle Toggle Role (Promote / Demote)
+  const handleToggleRole = async (targetUser) => {
     const nextRole = targetUser.role === 'admin' ? 'student' : 'admin'
     const confirmMsg = nextRole === 'admin'
       ? `Promote "${targetUser.name}" (@${targetUser.username}) to Administrator?`
@@ -170,7 +264,11 @@ export default function AdminPage() {
 
     if (window.confirm(confirmMsg)) {
       try {
-        updateUserRole(targetUser.id, nextRole)
+        if (nextRole === 'admin') {
+          await adminApi.promoteUser(targetUser.id)
+        } else {
+          await adminApi.demoteUser(targetUser.id)
+        }
         toast.success(`Updated @${targetUser.username} to ${nextRole.toUpperCase()}`)
         loadPlatformData()
       } catch (err) {
@@ -179,40 +277,90 @@ export default function AdminPage() {
     }
   }
 
-  // Handle Toggle User Status
-  const handleToggleStatus = (targetUser) => {
-    const nextStatus = targetUser.status === 'suspended' ? 'active' : 'suspended'
+  // Handle Suspend / Activate User
+  const handleToggleStatus = async (targetUser) => {
+    if (targetUser.status === 'suspended') {
+      if (window.confirm(`Reactivate account for "${targetUser.name}" (@${targetUser.username})?`)) {
+        try {
+          await adminApi.activateUser(targetUser.id)
+          toast.success(`Account @${targetUser.username} reactivated.`)
+          loadPlatformData()
+        } catch (err) {
+          toast.error(err.message)
+        }
+      }
+    } else {
+      setSuspendTargetUser(targetUser)
+      setSuspendReason('')
+    }
+  }
+
+  const handleConfirmSuspend = async (e) => {
+    e.preventDefault()
+    if (!suspendTargetUser) return
     try {
-      updateUserStatus(targetUser.id, nextStatus)
-      toast.success(`User status changed to ${nextStatus}.`)
+      await adminApi.suspendUser(suspendTargetUser.id, suspendReason)
+      toast.success(`User @${suspendTargetUser.username} suspended.`)
+      setSuspendTargetUser(null)
+      setSuspendReason('')
       loadPlatformData()
     } catch (err) {
       toast.error(err.message)
     }
   }
 
-  // Handle Delete Club
-  const handleDeleteClub = async (clubId, clubName) => {
-    if (window.confirm(`Are you sure you want to disband and delete study club "${clubName}"?`)) {
+  // Study Club Actions
+  const handleViewClubDetails = async (club) => {
+    try {
+      const data = await adminApi.getStudyClubById(club.id)
+      setSelectedClubDetail(data)
+    } catch (err) {
+      toast.error(err.message || 'Unable to load study club details.')
+    }
+  }
+
+  const handleApproveClub = async (club) => {
+    try {
+      await adminApi.approveStudyClub(club.id)
+      toast.success(`Study Club "${club.name}" approved & active.`)
+      loadPlatformData()
+    } catch (err) {
+      toast.error(err.message)
+    }
+  }
+
+  const handleSuspendClub = async (club) => {
+    const actionLabel = club.status === 'suspended' ? 'reactivate' : 'suspend'
+    if (window.confirm(`Are you sure you want to ${actionLabel} study club "${club.name}"?`)) {
       try {
-        await db.deleteClub(clubId)
-        toast.success(`Study Club "${clubName}" deleted.`)
+        await adminApi.suspendStudyClub(club.id)
+        toast.success(`Study Club "${club.name}" ${actionLabel}d.`)
         loadPlatformData()
       } catch (err) {
-        toast.error('Failed to delete club: ' + err.message)
+        toast.error(err.message)
       }
     }
   }
 
-  // Handle Create Club as Admin
+  const handleDeleteClub = async (clubId, clubName) => {
+    if (window.confirm(`Archive and disband study club "${clubName}"? (Soft delete preserves historical logs)`)) {
+      try {
+        await adminApi.deleteStudyClub(clubId, false)
+        toast.success(`Study Club "${clubName}" disbanded.`)
+        loadPlatformData()
+      } catch (err) {
+        toast.error('Failed to disband club: ' + err.message)
+      }
+    }
+  }
+
   const handleCreateClub = async (e) => {
     e.preventDefault()
     if (!newClubName.trim()) return
     try {
-      await db.createClub({
+      await adminApi.createStudyClub({
         name: newClubName.trim(),
-        description: newClubDesc.trim(),
-        owner_name: `Admin (${user?.name || 'Administrator'})`
+        description: newClubDesc.trim()
       })
       toast.success(`Created Study Club "${newClubName}"!`)
       setShowNewClubModal(false)
@@ -224,81 +372,104 @@ export default function AdminPage() {
     }
   }
 
-  // Handle Create Announcement
-  const handlePostAnnouncement = (e) => {
+  // Announcements Actions
+  const handlePostAnnouncement = async (e) => {
     e.preventDefault()
     if (!annTitle.trim() || !annMessage.trim()) {
       toast.error('Please enter an announcement title and message.')
       return
     }
     try {
-      addAnnouncement({
+      await adminApi.createAnnouncement({
         title: annTitle,
         message: annMessage,
-        type: annType
+        type: annType,
+        targetAudience: annAudience,
+        targetClubId: annAudience === 'Specific Study Club' ? annTargetClubId : null
       })
-      toast.success('Broadcast announcement posted across the platform!')
+      toast.success('Broadcast announcement published!')
       setAnnTitle('')
       setAnnMessage('')
+      setAnnAudience('All Users')
+      setAnnTargetClubId('')
+      await refreshAnnouncements()
+      loadPlatformData()
     } catch (err) {
       toast.error(err.message)
     }
   }
 
-  // Export Platform Report (JSON)
-  const handleExportData = () => {
-    const exportPayload = {
-      exportDate: new Date().toISOString(),
-      adminActor: user?.username || 'admin',
-      stats: {
-        totalUsers: usersList.length,
-        totalClubs: clubsList.length,
-        totalTasks: tasksList.length
-      },
-      users: usersList,
-      clubs: clubsList,
-      announcements,
-      auditLogs
+  const handleSaveEditAnnouncement = async (e) => {
+    e.preventDefault()
+    if (!editingAnn) return
+    try {
+      await adminApi.updateAnnouncement(editingAnn.id, {
+        title: editingAnn.title,
+        message: editingAnn.message,
+        type: editingAnn.type,
+        targetAudience: editingAnn.targetAudience,
+        targetClubId: editingAnn.targetClubId,
+        active: editingAnn.active
+      })
+      toast.success('Announcement updated!')
+      setEditingAnn(null)
+      await refreshAnnouncements()
+      loadPlatformData()
+    } catch (err) {
+      toast.error(err.message)
     }
-    const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(exportPayload, null, 2))
-    const downloadAnchor = document.createElement('a')
-    downloadAnchor.setAttribute('href', dataStr)
-    downloadAnchor.setAttribute('download', `studyclub_admin_export_${new Date().toISOString().split('T')[0]}.json`)
-    document.body.appendChild(downloadAnchor)
-    downloadAnchor.click()
-    downloadAnchor.remove()
-    toast.success('Admin platform report downloaded successfully.')
   }
 
-  // Filtered Users List
-  const filteredUsers = usersList.filter(u => {
-    const matchesSearch =
-      (u.name && u.name.toLowerCase().includes(userSearch.toLowerCase())) ||
-      (u.username && u.username.toLowerCase().includes(userSearch.toLowerCase())) ||
-      (u.email && u.email.toLowerCase().includes(userSearch.toLowerCase())) ||
-      (u.major && u.major.toLowerCase().includes(userSearch.toLowerCase()))
+  const handleToggleAnnouncement = async (id) => {
+    try {
+      await adminApi.toggleAnnouncement(id)
+      await refreshAnnouncements()
+      loadPlatformData()
+    } catch (err) {
+      toast.error(err.message)
+    }
+  }
 
-    const matchesRole = roleFilter === 'all' || u.role === roleFilter
-    const matchesStatus = statusFilter === 'all' || (u.status || 'active') === statusFilter
+  const handleDeleteAnnouncement = async (id) => {
+    if (!window.confirm('Delete this announcement?')) return
+    try {
+      await adminApi.deleteAnnouncement(id)
+      toast.success('Announcement deleted.')
+      await refreshAnnouncements()
+      loadPlatformData()
+    } catch (err) {
+      toast.error(err.message)
+    }
+  }
 
-    return matchesSearch && matchesRole && matchesStatus
-  })
+  // Safe Export Platform Report (JSON from Backend — no passwords/tokens)
+  const handleExportData = async () => {
+    try {
+      const exportPayload = await adminApi.exportData()
+      const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(exportPayload, null, 2))
+      const downloadAnchor = document.createElement('a')
+      downloadAnchor.setAttribute('href', dataStr)
+      downloadAnchor.setAttribute('download', `studyclub_admin_export_${new Date().toISOString().split('T')[0]}.json`)
+      document.body.appendChild(downloadAnchor)
+      downloadAnchor.click()
+      downloadAnchor.remove()
+      toast.success('Admin platform report downloaded successfully.')
+    } catch (err) {
+      toast.error(err.message || 'Failed to export admin report.')
+    }
+  }
 
-  // Filtered Clubs List
-  const filteredClubs = clubsList.filter(c => {
-    return (
-      (c.name && c.name.toLowerCase().includes(clubSearch.toLowerCase())) ||
-      (c.join_code && c.join_code.toLowerCase().includes(clubSearch.toLowerCase())) ||
-      (c.owner_name && c.owner_name.toLowerCase().includes(clubSearch.toLowerCase()))
-    )
-  })
-
-  // Summary Metrics
-  const adminCount = usersList.filter(u => u.role === 'admin').length
-  const studentCount = usersList.filter(u => u.role !== 'admin').length
-  const totalClubMembers = clubsList.reduce((acc, curr) => acc + (curr.member_count || 1), 0)
-  const completedTasks = tasksList.filter(t => t.is_completed).length
-  const completionRate = tasksList.length > 0 ? Math.round((completedTasks / tasksList.length) * 100) : 0
+  // Summary Metrics from Real DB
+  const totalAccounts = dashboardStats?.accounts?.total ?? usersList.length
+  const adminCount = dashboardStats?.accounts?.adminCount ?? usersList.filter(u => u.role === 'admin').length
+  const studentCount = dashboardStats?.accounts?.studentCount ?? usersList.filter(u => u.role !== 'admin').length
+  const totalClubs = dashboardStats?.studyClubs?.total ?? clubsList.length
+  const activeClubsCount = dashboardStats?.studyClubs?.activeClubs ?? clubsList.filter(c => c.status === 'active').length
+  const totalClubMembers = dashboardStats?.studyClubs?.totalMembers ?? 0
+  const totalTasks = dashboardStats?.tasks?.total ?? 0
+  const completedTasks = dashboardStats?.tasks?.completed ?? 0
+  const completionRate = dashboardStats?.tasks?.completionRate ?? 0
+  const activeBroadcastsCount = dashboardStats?.broadcasts?.active ?? announcementsList.filter(a => a.active).length
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem', width: '100%' }}>
@@ -333,7 +504,7 @@ export default function AdminPage() {
             <ShieldCheck size={32} />
           </div>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
               <span className="badge badge-accent" style={{ fontWeight: 800 }}>ADMIN PORTAL</span>
               <span className="badge badge-purple" style={{ fontWeight: 700 }}>
                 Logged in: @{user?.username || 'admin'}
@@ -363,10 +534,11 @@ export default function AdminPage() {
           <button
             type="button"
             onClick={loadPlatformData}
+            disabled={loadingData}
             className="btn btn-secondary"
             title="Reload latest records"
           >
-            <RefreshCw size={15} /> Refresh Data
+            <RefreshCw size={15} className={loadingData ? 'spin' : ''} /> {loadingData ? 'Loading...' : 'Refresh Data'}
           </button>
           <button
             type="button"
@@ -387,51 +559,71 @@ export default function AdminPage() {
         </div>
       </div>
 
+      {/* ── ERROR BANNER ── */}
+      {loadError && (
+        <div
+          className="card"
+          style={{
+            padding: '1rem 1.25rem',
+            border: '1px solid rgba(230, 57, 70, 0.35)',
+            background: 'rgba(230, 57, 70, 0.08)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#E63946', fontWeight: 600 }}>
+            <AlertCircle size={18} />
+            <span>Unable to load data. Try again. ({loadError})</span>
+          </div>
+          <button type="button" onClick={loadPlatformData} className="btn btn-secondary" style={{ fontSize: '0.8rem' }}>
+            Retry
+          </button>
+        </div>
+      )}
+
       {/* ── KEY PLATFORM METRICS ── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1.25rem' }}>
-        {/* Metric 1 */}
         <div className="card" style={{ padding: '1.25rem', display: 'flex', alignItems: 'center', gap: 16 }}>
           <div style={{ width: 48, height: 48, borderRadius: 12, background: 'var(--accent-soft)', color: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <Users size={24} />
           </div>
           <div>
             <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Total Accounts</div>
-            <div style={{ fontSize: '1.6rem', fontWeight: 800 }}>{usersList.length}</div>
+            <div style={{ fontSize: '1.6rem', fontWeight: 800 }}>{loadingData && !dashboardStats ? '...' : totalAccounts}</div>
             <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
               {adminCount} Admins • {studentCount} Students
             </div>
           </div>
         </div>
 
-        {/* Metric 2 */}
         <div className="card" style={{ padding: '1.25rem', display: 'flex', alignItems: 'center', gap: 16 }}>
           <div style={{ width: 48, height: 48, borderRadius: 12, background: 'var(--accent-2-soft)', color: 'var(--accent-2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <BookOpen size={24} />
           </div>
           <div>
             <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Study Clubs</div>
-            <div style={{ fontSize: '1.6rem', fontWeight: 800 }}>{clubsList.length}</div>
+            <div style={{ fontSize: '1.6rem', fontWeight: 800 }}>{loadingData && !dashboardStats ? '...' : totalClubs}</div>
             <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-              {totalClubMembers} active group members
+              {activeClubsCount} active • {totalClubMembers} members
             </div>
           </div>
         </div>
 
-        {/* Metric 3 */}
         <div className="card" style={{ padding: '1.25rem', display: 'flex', alignItems: 'center', gap: 16 }}>
           <div style={{ width: 48, height: 48, borderRadius: 12, background: 'var(--accent-3-soft)', color: 'var(--accent-3)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <CheckCircle2 size={24} />
           </div>
           <div>
             <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Task Completion</div>
-            <div style={{ fontSize: '1.6rem', fontWeight: 800 }}>{completionRate}%</div>
+            <div style={{ fontSize: '1.6rem', fontWeight: 800 }}>{loadingData && !dashboardStats ? '...' : `${completionRate}%`}</div>
             <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-              {completedTasks} of {tasksList.length} tasks finished
+              {completedTasks} of {totalTasks} tasks finished
             </div>
           </div>
         </div>
 
-        {/* Metric 4 */}
         <div className="card" style={{ padding: '1.25rem', display: 'flex', alignItems: 'center', gap: 16 }}>
           <div style={{ width: 48, height: 48, borderRadius: 12, background: 'rgba(232, 82, 26, 0.1)', color: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <Radio size={24} />
@@ -439,7 +631,7 @@ export default function AdminPage() {
           <div>
             <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Active Broadcasts</div>
             <div style={{ fontSize: '1.6rem', fontWeight: 800 }}>
-              {announcements.filter(a => a.active).length}
+              {loadingData && !dashboardStats ? '...' : activeBroadcastsCount}
             </div>
             <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
               System announcements
@@ -461,6 +653,7 @@ export default function AdminPage() {
             borderRadius: 'var(--radius-md)',
             fontWeight: 700,
             fontSize: '0.9rem',
+            whiteSpace: 'nowrap',
             background: activeTab === 'users' ? 'var(--accent)' : 'transparent',
             color: activeTab === 'users' ? 'white' : 'var(--text-primary)',
             boxShadow: activeTab === 'users' ? 'var(--shadow-sm)' : 'none'
@@ -480,6 +673,7 @@ export default function AdminPage() {
             borderRadius: 'var(--radius-md)',
             fontWeight: 700,
             fontSize: '0.9rem',
+            whiteSpace: 'nowrap',
             background: activeTab === 'clubs' ? 'var(--accent)' : 'transparent',
             color: activeTab === 'clubs' ? 'white' : 'var(--text-primary)',
             boxShadow: activeTab === 'clubs' ? 'var(--shadow-sm)' : 'none'
@@ -499,12 +693,13 @@ export default function AdminPage() {
             borderRadius: 'var(--radius-md)',
             fontWeight: 700,
             fontSize: '0.9rem',
+            whiteSpace: 'nowrap',
             background: activeTab === 'announcements' ? 'var(--accent)' : 'transparent',
             color: activeTab === 'announcements' ? 'white' : 'var(--text-primary)',
             boxShadow: activeTab === 'announcements' ? 'var(--shadow-sm)' : 'none'
           }}
         >
-          <Megaphone size={16} /> Broadcasts & Announcements ({announcements.length})
+          <Megaphone size={16} /> Broadcasts & Announcements ({announcementsList.length})
         </button>
 
         <button
@@ -518,19 +713,39 @@ export default function AdminPage() {
             borderRadius: 'var(--radius-md)',
             fontWeight: 700,
             fontSize: '0.9rem',
+            whiteSpace: 'nowrap',
             background: activeTab === 'audit' ? 'var(--accent)' : 'transparent',
             color: activeTab === 'audit' ? 'white' : 'var(--text-primary)',
             boxShadow: activeTab === 'audit' ? 'var(--shadow-sm)' : 'none'
           }}
         >
-          <Clock size={16} /> Security Audit Logs ({auditLogs.length})
+          <Clock size={16} /> Security Audit Logs ({auditLogsData.pagination.total})
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('analytics')}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '10px 18px',
+            borderRadius: 'var(--radius-md)',
+            fontWeight: 700,
+            fontSize: '0.9rem',
+            whiteSpace: 'nowrap',
+            background: activeTab === 'analytics' ? 'var(--accent)' : 'transparent',
+            color: activeTab === 'analytics' ? 'white' : 'var(--text-primary)',
+            boxShadow: activeTab === 'analytics' ? 'var(--shadow-sm)' : 'none'
+          }}
+        >
+          <BarChart3 size={16} /> Platform Analytics
         </button>
       </div>
 
       {/* ── TAB 1: USER & ACCESS MANAGEMENT ── */}
       {activeTab === 'users' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          {/* Controls Bar */}
           <div
             className="card"
             style={{
@@ -557,7 +772,6 @@ export default function AdminPage() {
                 />
               </div>
 
-              {/* Role filter */}
               <select
                 className="input"
                 style={{ width: 'auto', minWidth: 140 }}
@@ -569,7 +783,6 @@ export default function AdminPage() {
                 <option value="student">Students Only</option>
               </select>
 
-              {/* Status filter */}
               <select
                 className="input"
                 style={{ width: 'auto', minWidth: 140 }}
@@ -584,12 +797,11 @@ export default function AdminPage() {
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                Showing <strong>{filteredUsers.length}</strong> of {usersList.length} users
+                Showing <strong>{usersList.length}</strong> accounts
               </span>
             </div>
           </div>
 
-          {/* Users Table */}
           <div className="card" style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.875rem' }}>
               <thead>
@@ -604,16 +816,23 @@ export default function AdminPage() {
                 </tr>
               </thead>
               <tbody>
-                {filteredUsers.length === 0 ? (
+                {loadingData && usersList.length === 0 ? (
                   <tr>
                     <td colSpan={7} style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)' }}>
-                      No matching user accounts found.
+                      Loading...
+                    </td>
+                  </tr>
+                ) : usersList.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+                      No users found.
                     </td>
                   </tr>
                 ) : (
-                  filteredUsers.map((u) => {
+                  usersList.map((u) => {
                     const isAdmin = u.role === 'admin'
                     const isSelf = u.id === user?.id
+                    const isPrimary = u.isPrimaryAdmin
                     const isSuspended = u.status === 'suspended'
 
                     return (
@@ -625,7 +844,6 @@ export default function AdminPage() {
                           transition: 'background 0.15s ease'
                         }}
                       >
-                        {/* Profile Name & Avatar */}
                         <td style={{ padding: '14px 16px' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                             <img
@@ -641,6 +859,11 @@ export default function AdminPage() {
                                     YOU
                                   </span>
                                 )}
+                                {isPrimary && (
+                                  <span className="badge badge-purple" style={{ fontSize: '0.65rem' }}>
+                                    PRIMARY
+                                  </span>
+                                )}
                               </div>
                               <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                                 Level {u.level || 1} • {u.streak || 1} Day Streak
@@ -649,19 +872,16 @@ export default function AdminPage() {
                           </div>
                         </td>
 
-                        {/* Unique Username */}
                         <td style={{ padding: '14px 16px' }}>
                           <span style={{ fontFamily: 'monospace', fontWeight: 700, color: 'var(--accent)' }}>
-                            @{u.username || u.name.toLowerCase().replace(/\s+/g, '_')}
+                            @{u.username}
                           </span>
                         </td>
 
-                        {/* Email */}
                         <td style={{ padding: '14px 16px', color: 'var(--text-secondary)' }}>
                           {u.email}
                         </td>
 
-                        {/* Role */}
                         <td style={{ padding: '14px 16px' }}>
                           {isAdmin ? (
                             <span className="badge" style={{ background: '#FF4D4D', color: '#fff', gap: 4 }}>
@@ -674,12 +894,10 @@ export default function AdminPage() {
                           )}
                         </td>
 
-                        {/* Major / Department */}
                         <td style={{ padding: '14px 16px', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                           {u.department || u.major || 'Computer Science'}
                         </td>
 
-                        {/* Status */}
                         <td style={{ padding: '14px 16px' }}>
                           {isSuspended ? (
                             <span className="badge" style={{ background: '#FFEBEB', color: '#D90429', gap: 4 }}>
@@ -692,26 +910,33 @@ export default function AdminPage() {
                           )}
                         </td>
 
-                        {/* Actions */}
                         <td style={{ padding: '14px 16px', textAlign: 'right' }}>
                           <div style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
-                            {/* Toggle Role Button */}
+                            <button
+                              type="button"
+                              onClick={() => handleViewUserDetails(u)}
+                              className="btn btn-secondary"
+                              style={{ padding: '6px 10px', fontSize: '0.75rem' }}
+                              title="View User Details"
+                            >
+                              <Eye size={12} /> Details
+                            </button>
+
                             <button
                               type="button"
                               onClick={() => handleToggleRole(u)}
-                              disabled={isSelf}
+                              disabled={isSelf || isPrimary}
                               className="btn btn-secondary"
                               style={{ padding: '6px 10px', fontSize: '0.75rem' }}
-                              title={isAdmin ? 'Demote to Student' : 'Promote to Administrator'}
+                              title={isPrimary ? 'Primary Admin role is protected' : (isAdmin ? 'Demote to Student' : 'Promote to Administrator')}
                             >
                               <ArrowUpDown size={12} /> {isAdmin ? 'Demote' : 'Promote'}
                             </button>
 
-                            {/* Suspend / Activate Button */}
                             <button
                               type="button"
                               onClick={() => handleToggleStatus(u)}
-                              disabled={isSelf}
+                              disabled={isSelf || isPrimary}
                               className="btn btn-secondary"
                               style={{
                                 padding: '6px 10px',
@@ -723,19 +948,18 @@ export default function AdminPage() {
                               {isSuspended ? 'Activate' : 'Suspend'}
                             </button>
 
-                            {/* Delete User Button */}
                             <button
                               type="button"
                               onClick={() => handleDeleteUser(u)}
-                              disabled={isSelf}
+                              disabled={isSelf || isPrimary}
                               style={{
                                 padding: '6px 8px',
                                 borderRadius: 6,
-                                color: isSelf ? 'var(--border)' : '#E63946',
+                                color: (isSelf || isPrimary) ? 'var(--border)' : '#E63946',
                                 background: 'transparent',
-                                cursor: isSelf ? 'not-allowed' : 'pointer'
+                                cursor: (isSelf || isPrimary) ? 'not-allowed' : 'pointer'
                               }}
-                              title={isSelf ? 'Cannot delete self' : 'Permanently Delete User'}
+                              title={(isSelf || isPrimary) ? 'Protected account' : 'Permanently Delete User'}
                             >
                               <Trash2 size={16} />
                             </button>
@@ -765,18 +989,32 @@ export default function AdminPage() {
               justifyContent: 'space-between'
             }}
           >
-            <div style={{ position: 'relative', flex: 1, minWidth: 260 }}>
-              <Search
-                size={16}
-                style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}
-              />
-              <input
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', flex: 1, minWidth: 260 }}>
+              <div style={{ position: 'relative', flex: 1, minWidth: 220 }}>
+                <Search
+                  size={16}
+                  style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}
+                />
+                <input
+                  className="input"
+                  style={{ paddingLeft: 36 }}
+                  placeholder="Search clubs by name, code, or owner..."
+                  value={clubSearch}
+                  onChange={(e) => setClubSearch(e.target.value)}
+                />
+              </div>
+
+              <select
                 className="input"
-                style={{ paddingLeft: 36 }}
-                placeholder="Search clubs by name, code, or owner..."
-                value={clubSearch}
-                onChange={(e) => setClubSearch(e.target.value)}
-              />
+                style={{ width: 'auto', minWidth: 140 }}
+                value={clubStatusFilter}
+                onChange={(e) => setClubStatusFilter(e.target.value)}
+              >
+                <option value="all">All Statuses</option>
+                <option value="active">Active</option>
+                <option value="pending">Pending</option>
+                <option value="suspended">Suspended</option>
+              </select>
             </div>
 
             <button
@@ -788,47 +1026,104 @@ export default function AdminPage() {
             </button>
           </div>
 
-          {/* Clubs Grid */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '1.25rem' }}>
-            {filteredClubs.length === 0 ? (
+            {clubsList.length === 0 ? (
               <div className="card" style={{ padding: '3rem', gridColumn: '1 / -1', textAlign: 'center', color: 'var(--text-muted)' }}>
                 No study clubs found matching your search.
               </div>
             ) : (
-              filteredClubs.map((club) => (
-                <div key={club.id} className="card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
-                    <div>
-                      <h3 style={{ fontSize: '1.15rem', fontWeight: 800 }}>{club.name}</h3>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 2 }}>
-                        Owner: <strong>{club.owner_name || 'Admin'}</strong>
+              clubsList.map((club) => {
+                const isSuspended = club.status === 'suspended'
+                const isPending = club.status === 'pending'
+                return (
+                  <div
+                    key={club.id}
+                    className="card"
+                    style={{
+                      padding: '1.5rem',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 12,
+                      opacity: isSuspended ? 0.78 : 1
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
+                      <div>
+                        <h3 style={{ fontSize: '1.15rem', fontWeight: 800 }}>{club.name}</h3>
+                        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                          Owner: <strong>{club.owner_name || 'Admin'}</strong>
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+                        <span className="badge badge-accent" style={{ fontFamily: 'monospace', fontWeight: 800, fontSize: '0.75rem' }}>
+                          CODE: {club.join_code}
+                        </span>
+                        <span
+                          className={`badge ${isSuspended ? '' : 'badge-green'}`}
+                          style={{
+                            fontSize: '0.7rem',
+                            background: isSuspended ? '#FFEBEB' : isPending ? '#FFF4E5' : undefined,
+                            color: isSuspended ? '#D90429' : isPending ? '#D97706' : undefined
+                          }}
+                        >
+                          {(club.status || 'active').toUpperCase()}
+                        </span>
                       </div>
                     </div>
-                    <span className="badge badge-accent" style={{ fontFamily: 'monospace', fontWeight: 800, fontSize: '0.75rem' }}>
-                      CODE: {club.join_code}
-                    </span>
-                  </div>
 
-                  <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', flex: 1 }}>
-                    {club.description || 'No description provided.'}
-                  </p>
+                    <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', flex: 1 }}>
+                      {club.description || 'No description provided.'}
+                    </p>
 
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, borderTop: '1px solid var(--border)' }}>
-                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <Users size={14} /> {club.member_count || 1} Members
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, borderTop: '1px solid var(--border)', flexWrap: 'wrap', gap: 8 }}>
+                      <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <Users size={14} /> {club.member_count || 0} Members
+                      </div>
+
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          onClick={() => handleViewClubDetails(club)}
+                          className="btn btn-secondary"
+                          style={{ padding: '6px 10px', fontSize: '0.75rem' }}
+                        >
+                          <Eye size={13} /> Members
+                        </button>
+
+                        {isPending && (
+                          <button
+                            type="button"
+                            onClick={() => handleApproveClub(club)}
+                            className="btn btn-secondary"
+                            style={{ padding: '6px 10px', fontSize: '0.75rem', color: 'var(--accent-2)' }}
+                          >
+                            <Check size={13} /> Approve
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => handleSuspendClub(club)}
+                          className="btn btn-secondary"
+                          style={{ padding: '6px 10px', fontSize: '0.75rem' }}
+                        >
+                          {isSuspended ? <PlayCircle size={13} /> : <PauseCircle size={13} />}
+                          {isSuspended ? 'Activate' : 'Suspend'}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteClub(club.id, club.name)}
+                          className="btn btn-secondary"
+                          style={{ padding: '6px 10px', fontSize: '0.75rem', color: '#E63946' }}
+                        >
+                          <Trash2 size={13} /> Disband
+                        </button>
+                      </div>
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteClub(club.id, club.name)}
-                      className="btn btn-secondary"
-                      style={{ padding: '6px 12px', fontSize: '0.75rem', color: '#E63946' }}
-                    >
-                      <Trash2 size={13} /> Disband Club
-                    </button>
                   </div>
-                </div>
-              ))
+                )
+              })
             )}
           </div>
         </div>
@@ -836,14 +1131,13 @@ export default function AdminPage() {
 
       {/* ── TAB 3: BROADCASTS & ANNOUNCEMENTS ── */}
       {activeTab === 'announcements' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '1.5rem' }}>
-          {/* Post New Announcement */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '1.5rem' }}>
           <div className="card" style={{ padding: '1.75rem' }}>
             <h3 style={{ fontSize: '1.2rem', fontWeight: 800, marginBottom: 6, display: 'flex', alignItems: 'center', gap: 8 }}>
               <Megaphone size={20} color="var(--accent)" /> Broadcast New Announcement
             </h3>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1.25rem' }}>
-              Publish platform banners that appear at the top of every student's dashboard.
+              Publish platform banners and notifications targeted to students, admins, or specific study clubs.
             </p>
 
             <form onSubmit={handlePostAnnouncement} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -870,6 +1164,39 @@ export default function AdminPage() {
                 />
               </div>
 
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div>
+                  <label className="label">Target Audience</label>
+                  <select
+                    className="input"
+                    value={annAudience}
+                    onChange={(e) => setAnnAudience(e.target.value)}
+                  >
+                    <option value="All Users">All Users</option>
+                    <option value="Students">Students</option>
+                    <option value="Admins">Admins</option>
+                    <option value="Specific Study Club">Specific Study Club</option>
+                  </select>
+                </div>
+
+                {annAudience === 'Specific Study Club' && (
+                  <div>
+                    <label className="label">Select Club</label>
+                    <select
+                      className="input"
+                      required
+                      value={annTargetClubId}
+                      onChange={(e) => setAnnTargetClubId(e.target.value)}
+                    >
+                      <option value="">Choose a club...</option>
+                      {clubsList.map((c) => (
+                        <option key={c.id} value={c.id}>{c.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+
               <div>
                 <label className="label">Urgency & Style</label>
                 <div style={{ display: 'flex', gap: 10 }}>
@@ -887,7 +1214,7 @@ export default function AdminPage() {
                       fontSize: '0.8rem'
                     }}
                   >
-                    Information (Accent)
+                    Information
                   </button>
 
                   <button
@@ -904,7 +1231,7 @@ export default function AdminPage() {
                       fontSize: '0.8rem'
                     }}
                   >
-                    Warning (Alert)
+                    Warning
                   </button>
 
                   <button
@@ -921,27 +1248,26 @@ export default function AdminPage() {
                       fontSize: '0.8rem'
                     }}
                   >
-                    Success (Milestone)
+                    Success
                   </button>
                 </div>
               </div>
 
               <button type="submit" className="btn btn-primary" style={{ marginTop: 8 }}>
-                <Megaphone size={16} /> Broadcast to All Students
+                <Megaphone size={16} /> Publish Broadcast
               </button>
             </form>
           </div>
 
-          {/* Active Broadcasts List */}
           <div className="card" style={{ padding: '1.75rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 800 }}>Broadcast Feed ({announcements.length})</h3>
+            <h3 style={{ fontSize: '1.2rem', fontWeight: 800 }}>Broadcast History ({announcementsList.length})</h3>
 
-            {announcements.length === 0 ? (
+            {announcementsList.length === 0 ? (
               <div style={{ color: 'var(--text-muted)', fontSize: '0.9rem', textAlign: 'center', padding: '2rem' }}>
                 No platform announcements created yet.
               </div>
             ) : (
-              announcements.map((a) => (
+              announcementsList.map((a) => (
                 <div
                   key={a.id}
                   style={{
@@ -949,35 +1275,53 @@ export default function AdminPage() {
                     borderRadius: 12,
                     border: '1px solid var(--border)',
                     background: a.active ? 'var(--bg-secondary)' : 'rgba(0,0,0,0.02)',
-                    opacity: a.active ? 1 : 0.6
+                    opacity: a.active ? 1 : 0.65
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6, gap: 8 }}>
                     <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>{a.title}</div>
-                    <span className={`badge ${a.active ? 'badge-green' : 'badge-accent'}`} style={{ fontSize: '0.7rem' }}>
-                      {a.active ? 'LIVE' : 'MUTED'}
-                    </span>
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                      <span className="badge badge-purple" style={{ fontSize: '0.68rem' }}>
+                        {a.targetAudience || 'All Users'}
+                      </span>
+                      <span className={`badge ${a.active ? 'badge-green' : 'badge-accent'}`} style={{ fontSize: '0.7rem' }}>
+                        {a.active ? 'LIVE' : 'INACTIVE'}
+                      </span>
+                    </div>
                   </div>
-                  <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: 10 }}>
+                  <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: 8 }}>
                     {a.message}
                   </p>
-                  <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                    <button
-                      type="button"
-                      onClick={() => toggleAnnouncement(a.id)}
-                      className="btn btn-secondary"
-                      style={{ padding: '4px 10px', fontSize: '0.75rem' }}
-                    >
-                      {a.active ? 'Mute' : 'Activate'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => deleteAnnouncement(a.id)}
-                      style={{ color: '#E63946', background: 'transparent', cursor: 'pointer', padding: '4px' }}
-                      title="Delete Announcement"
-                    >
-                      <Trash2 size={15} />
-                    </button>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                      By @{a.createdBy} • {new Date(a.createdAt).toLocaleDateString()}
+                    </span>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button
+                        type="button"
+                        onClick={() => setEditingAnn({ ...a })}
+                        className="btn btn-secondary"
+                        style={{ padding: '4px 10px', fontSize: '0.75rem' }}
+                      >
+                        <Edit3 size={12} /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleAnnouncement(a.id)}
+                        className="btn btn-secondary"
+                        style={{ padding: '4px 10px', fontSize: '0.75rem' }}
+                      >
+                        {a.active ? 'Deactivate' : 'Activate'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteAnnouncement(a.id)}
+                        style={{ color: '#E63946', background: 'transparent', cursor: 'pointer', padding: '4px' }}
+                        title="Delete Announcement"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))
@@ -986,61 +1330,399 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* ── TAB 4: AUDIT LOGS ── */}
+      {/* ── TAB 4: SECURITY AUDIT LOGS (IMMUTABLE) ── */}
       {activeTab === 'audit' && (
         <div className="card" style={{ padding: '1.75rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
             <div>
               <h3 style={{ fontSize: '1.2rem', fontWeight: 800 }}>Administrative Audit & Security Trail</h3>
               <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                Immutable log recording registrations, credential actions, role elevations, and moderations.
+                Immutable log recording logins, failed attempts, credential actions, role elevations, and moderations.
               </p>
             </div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button
-                type="button"
-                onClick={clearAuditLogs}
-                className="btn btn-secondary"
-                style={{ fontSize: '0.8rem', color: '#E63946' }}
-              >
-                Clear Audit History
-              </button>
+            <span className="badge badge-purple">Immutable Security Log</span>
+          </div>
+
+          {/* Audit Filters */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            <div style={{ position: 'relative', flex: 1, minWidth: 200 }}>
+              <Search
+                size={15}
+                style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}
+              />
+              <input
+                className="input"
+                style={{ paddingLeft: 34 }}
+                placeholder="Search logs by action, actor, or description..."
+                value={auditSearch}
+                onChange={(e) => { setAuditSearch(e.target.value); setAuditPage(1) }}
+              />
             </div>
+
+            <select
+              className="input"
+              style={{ width: 'auto', minWidth: 160 }}
+              value={auditActionFilter}
+              onChange={(e) => { setAuditActionFilter(e.target.value); setAuditPage(1) }}
+            >
+              <option value="all">All Actions</option>
+              {(auditLogsData.filters?.actions || []).map((act) => (
+                <option key={act} value={act}>{act}</option>
+              ))}
+            </select>
+
+            <select
+              className="input"
+              style={{ width: 'auto', minWidth: 150 }}
+              value={auditAdminFilter}
+              onChange={(e) => { setAuditAdminFilter(e.target.value); setAuditPage(1) }}
+            >
+              <option value="all">All Actors</option>
+              {(auditLogsData.filters?.admins || []).map((adm) => (
+                <option key={adm} value={adm}>@{adm}</option>
+              ))}
+            </select>
+
+            <input
+              type="date"
+              className="input"
+              style={{ width: 'auto' }}
+              value={auditDateFilter}
+              onChange={(e) => { setAuditDateFilter(e.target.value); setAuditPage(1) }}
+            />
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {auditLogs.length === 0 ? (
+            {auditLogsData.logs.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
-                No audit events logged yet.
+                No matching audit events found.
               </div>
             ) : (
-              auditLogs.map((log) => (
+              auditLogsData.logs.map((log) => (
                 <div
                   key={log.id}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: 10,
                     padding: '12px 16px',
                     borderRadius: 10,
-                    background: 'var(--bg-secondary)',
+                    background: log.status === 'failed' ? 'rgba(230, 57, 70, 0.06)' : 'var(--bg-secondary)',
                     border: '1px solid var(--border)',
                     fontSize: '0.85rem'
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <span className="badge badge-accent" style={{ fontWeight: 700, fontSize: '0.7rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                    <span
+                      className="badge"
+                      style={{
+                        fontWeight: 700,
+                        fontSize: '0.7rem',
+                        background: log.status === 'failed' ? '#FFEBEB' : log.status === 'warning' ? '#FFF4E5' : 'var(--accent-soft)',
+                        color: log.status === 'failed' ? '#D90429' : log.status === 'warning' ? '#D97706' : 'var(--accent)'
+                      }}
+                    >
                       {log.action}
                     </span>
-                    <span style={{ color: 'var(--text-primary)' }}>{log.details}</span>
+                    <span style={{ color: 'var(--text-primary)' }}>{log.description || log.details}</span>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12, color: 'var(--text-muted)', fontSize: '0.75rem' }}>
-                    <span>By: @{log.actor}</span>
-                    <span>{new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                    <span>By: @{log.performedBy || log.actor}</span>
+                    <span>{new Date(log.timestamp).toLocaleString()}</span>
                   </div>
                 </div>
               ))
             )}
+          </div>
+
+          {/* Pagination */}
+          {auditLogsData.pagination.totalPages > 1 && (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8 }}>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                Page {auditLogsData.pagination.page} of {auditLogsData.pagination.totalPages} ({auditLogsData.pagination.total} events)
+              </span>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  type="button"
+                  disabled={auditLogsData.pagination.page <= 1}
+                  onClick={() => setAuditPage(p => Math.max(1, p - 1))}
+                  className="btn btn-secondary"
+                  style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={auditLogsData.pagination.page >= auditLogsData.pagination.totalPages}
+                  onClick={() => setAuditPage(p => p + 1)}
+                  className="btn btn-secondary"
+                  style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── TAB 5: REAL PLATFORM ANALYTICS ── */}
+      {activeTab === 'analytics' && analyticsData && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
+            <div className="card" style={{ padding: '1.25rem' }}>
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>New Users (7d)</div>
+              <div style={{ fontSize: '1.6rem', fontWeight: 800, marginTop: 4 }}>{analyticsData.summary.newUsersLast7Days}</div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{analyticsData.summary.activeUsers} active accounts</div>
+            </div>
+            <div className="card" style={{ padding: '1.25rem' }}>
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Active Study Clubs</div>
+              <div style={{ fontSize: '1.6rem', fontWeight: 800, marginTop: 4 }}>{analyticsData.summary.activeStudyClubs}</div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>of {analyticsData.summary.totalStudyClubs} total clubs</div>
+            </div>
+            <div className="card" style={{ padding: '1.25rem' }}>
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Total Study Hours</div>
+              <div style={{ fontSize: '1.6rem', fontWeight: 800, marginTop: 4 }}>{analyticsData.summary.totalStudyHours}h</div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{analyticsData.summary.totalPomodoros} Pomodoros completed</div>
+            </div>
+            <div className="card" style={{ padding: '1.25rem' }}>
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Notes & Resources</div>
+              <div style={{ fontSize: '1.6rem', fontWeight: 800, marginTop: 4 }}>{analyticsData.summary.totalResources}</div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{analyticsData.summary.totalAnnouncements} announcements</div>
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.25rem' }}>
+            <div className="card" style={{ padding: '1.5rem' }}>
+              <h3 style={{ fontSize: '1.05rem', fontWeight: 800, marginBottom: '1rem' }}>User Registrations by Date</h3>
+              {analyticsData.charts.userGrowth.length === 0 ? (
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>No registration data yet.</div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {analyticsData.charts.userGrowth.map((pt) => {
+                    const maxVal = Math.max(...analyticsData.charts.userGrowth.map(p => p.count), 1)
+                    const pct = Math.round((pt.count / maxVal) * 100)
+                    return (
+                      <div key={pt.date} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: '0.8rem' }}>
+                        <span style={{ width: 88, color: 'var(--text-secondary)', fontFamily: 'monospace' }}>{pt.date}</span>
+                        <div style={{ flex: 1, height: 10, background: 'var(--bg-secondary)', borderRadius: 99, overflow: 'hidden' }}>
+                          <div style={{ width: `${pct}%`, height: '100%', background: 'var(--gradient-brand)', borderRadius: 99 }} />
+                        </div>
+                        <span style={{ width: 28, textAlign: 'right', fontWeight: 700 }}>{pt.count}</span>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="card" style={{ padding: '1.5rem' }}>
+              <h3 style={{ fontSize: '1.05rem', fontWeight: 800, marginBottom: '1rem' }}>Study Club Activity</h3>
+              {analyticsData.charts.clubActivity.length === 0 ? (
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>No study clubs yet.</div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {analyticsData.charts.clubActivity.map((c) => {
+                    const maxMem = Math.max(...analyticsData.charts.clubActivity.map(x => x.members), 1)
+                    const pct = Math.round((c.members / maxMem) * 100)
+                    return (
+                      <div key={c.id} style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.8rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span style={{ fontWeight: 700 }}>{c.name}</span>
+                          <span style={{ color: 'var(--text-muted)' }}>{c.members} members • {c.tasks} tasks • {c.resources} notes</span>
+                        </div>
+                        <div style={{ height: 8, background: 'var(--bg-secondary)', borderRadius: 99, overflow: 'hidden' }}>
+                          <div style={{ width: `${pct}%`, height: '100%', background: 'var(--accent-2)', borderRadius: 99 }} />
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── MODAL: USER DETAILS ── */}
+      {selectedUserDetail && (
+        <div className="modal-overlay" onClick={() => setSelectedUserDetail(null)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 540 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
+              <h3 style={{ fontSize: '1.2rem', fontWeight: 800 }}>User Profile Details</h3>
+              <button type="button" onClick={() => setSelectedUserDetail(null)} style={{ color: 'var(--text-muted)' }}>
+                <X size={20} />
+              </button>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: '1rem' }}>
+              <img
+                src={selectedUserDetail.user.avatar}
+                alt={selectedUserDetail.user.name}
+                style={{ width: 56, height: 56, borderRadius: '50%', objectFit: 'cover', border: '2px solid var(--border)' }}
+              />
+              <div>
+                <div style={{ fontWeight: 800, fontSize: '1.1rem' }}>{selectedUserDetail.user.name}</div>
+                <div style={{ fontSize: '0.85rem', color: 'var(--accent)', fontFamily: 'monospace' }}>@{selectedUserDetail.user.username}</div>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{selectedUserDetail.user.email}</div>
+              </div>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, fontSize: '0.85rem', marginBottom: '1rem' }}>
+              <div className="card" style={{ padding: '0.75rem' }}>
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>Role / Status</div>
+                <div style={{ fontWeight: 700 }}>{selectedUserDetail.user.role.toUpperCase()} • {selectedUserDetail.user.status}</div>
+              </div>
+              <div className="card" style={{ padding: '0.75rem' }}>
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>Department / Major</div>
+                <div style={{ fontWeight: 700 }}>{selectedUserDetail.user.department || selectedUserDetail.user.major || 'N/A'}</div>
+              </div>
+            </div>
+            {selectedUserDetail.user.suspensionReason && (
+              <div style={{ padding: '0.75rem', borderRadius: 10, background: '#FFEBEB', color: '#D90429', fontSize: '0.8rem', marginBottom: '1rem' }}>
+                <strong>Suspension Reason:</strong> {selectedUserDetail.user.suspensionReason}
+              </div>
+            )}
+            <div style={{ fontSize: '0.8rem', fontWeight: 700, marginBottom: 6 }}>
+              Study Clubs ({selectedUserDetail.memberships?.length || 0})
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: '1rem' }}>
+              {(selectedUserDetail.memberships || []).length === 0 ? (
+                <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>Not a member of any clubs.</span>
+              ) : (
+                selectedUserDetail.memberships.map((m) => (
+                  <span key={m.id} className="badge badge-accent">{m.name} ({m.club_role})</span>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── MODAL: SUSPEND USER REASON ── */}
+      {suspendTargetUser && (
+        <div className="modal-overlay" onClick={() => setSuspendTargetUser(null)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 460 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
+              <h3 style={{ fontSize: '1.15rem', fontWeight: 800 }}>Suspend Account @{suspendTargetUser.username}</h3>
+              <button type="button" onClick={() => setSuspendTargetUser(null)} style={{ color: 'var(--text-muted)' }}>
+                <X size={20} />
+              </button>
+            </div>
+            <form onSubmit={handleConfirmSuspend} style={{ display: 'grid', gap: '1rem' }}>
+              <div>
+                <label className="label">Suspension Reason (recorded in Audit Log)</label>
+                <textarea
+                  className="input"
+                  rows={3}
+                  placeholder="Optional reason for suspending this account..."
+                  value={suspendReason}
+                  onChange={(e) => setSuspendReason(e.target.value)}
+                />
+              </div>
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button type="button" onClick={() => setSuspendTargetUser(null)} className="btn btn-secondary" style={{ flex: 1 }}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary" style={{ flex: 1, background: '#E63946' }}>
+                  Confirm Suspend
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── MODAL: CLUB DETAILS & MEMBERS ── */}
+      {selectedClubDetail && (
+        <div className="modal-overlay" onClick={() => setSelectedClubDetail(null)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 540 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
+              <h3 style={{ fontSize: '1.2rem', fontWeight: 800 }}>{selectedClubDetail.club.name}</h3>
+              <button type="button" onClick={() => setSelectedClubDetail(null)} style={{ color: 'var(--text-muted)' }}>
+                <X size={20} />
+              </button>
+            </div>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
+              {selectedClubDetail.club.description || 'No description provided.'}
+            </p>
+            <div style={{ fontSize: '0.8rem', fontWeight: 700, marginBottom: 8 }}>
+              Members ({selectedClubDetail.members?.length || 0})
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 260, overflowY: 'auto' }}>
+              {(selectedClubDetail.members || []).length === 0 ? (
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>No members in this club yet.</div>
+              ) : (
+                selectedClubDetail.members.map((m) => (
+                  <div key={m.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', borderRadius: 10, background: 'var(--bg-secondary)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <img src={m.avatar} alt={m.name} style={{ width: 28, height: 28, borderRadius: '50%' }} />
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: '0.85rem' }}>{m.name}</div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>@{m.username}</div>
+                      </div>
+                    </div>
+                    <span className="badge badge-purple" style={{ fontSize: '0.7rem' }}>{m.club_role}</span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── MODAL: EDIT ANNOUNCEMENT ── */}
+      {editingAnn && (
+        <div className="modal-overlay" onClick={() => setEditingAnn(null)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 500 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
+              <h3 style={{ fontSize: '1.2rem', fontWeight: 800 }}>Edit Announcement</h3>
+              <button type="button" onClick={() => setEditingAnn(null)} style={{ color: 'var(--text-muted)' }}>
+                <X size={20} />
+              </button>
+            </div>
+            <form onSubmit={handleSaveEditAnnouncement} style={{ display: 'grid', gap: '1rem' }}>
+              <div>
+                <label className="label">Headline</label>
+                <input
+                  className="input"
+                  required
+                  value={editingAnn.title}
+                  onChange={(e) => setEditingAnn({ ...editingAnn, title: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="label">Message</label>
+                <textarea
+                  className="input"
+                  rows={3}
+                  required
+                  value={editingAnn.message}
+                  onChange={(e) => setEditingAnn({ ...editingAnn, message: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="label">Target Audience</label>
+                <select
+                  className="input"
+                  value={editingAnn.targetAudience || 'All Users'}
+                  onChange={(e) => setEditingAnn({ ...editingAnn, targetAudience: e.target.value })}
+                >
+                  <option value="All Users">All Users</option>
+                  <option value="Students">Students</option>
+                  <option value="Admins">Admins</option>
+                  <option value="Specific Study Club">Specific Study Club</option>
+                </select>
+              </div>
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button type="button" onClick={() => setEditingAnn(null)} className="btn btn-secondary" style={{ flex: 1 }}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary" style={{ flex: 1 }}>
+                  Save Changes
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
@@ -1135,9 +1817,10 @@ export default function AdminPage() {
                 <div>
                   <label className="label">Admin Passcode</label>
                   <input
+                    type="password"
                     className="input"
                     required
-                    placeholder="ADMIN2026"
+                    placeholder="Enter admin passcode"
                     value={newAdminPasscode}
                     onChange={(e) => setNewAdminPasscode(e.target.value)}
                   />
