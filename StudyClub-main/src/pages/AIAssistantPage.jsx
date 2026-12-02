@@ -521,7 +521,7 @@ Try asking me:
           <div className="card" style={{ padding: '1.5rem', overflowY: 'auto' }}>
             <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '1rem' }}>AI Summary & Key Takeaways</h3>
             {summaryOutput ? (
-              <div style={{ fontSize: '0.9rem', lineHeight: 1.6 }}>
+              <div className="ai-markdown" style={{ fontSize: '0.9rem', lineHeight: 1.65, padding: '0.25rem 0.5rem' }}>
                 <ReactMarkdown>{summaryOutput}</ReactMarkdown>
               </div>
             ) : (
@@ -544,7 +544,7 @@ Try asking me:
               </button>
             </div>
 
-            <div style={{ flex: 1, overflowY: 'auto', padding: '1rem', background: 'var(--bg-primary)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', fontSize: '0.9rem', lineHeight: 1.6 }}>
+            <div className="ai-markdown" style={{ flex: 1, overflowY: 'auto', padding: '1.15rem 1.35rem', background: 'var(--bg-primary)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', fontSize: '0.9rem', lineHeight: 1.6 }}>
               <ReactMarkdown>{selectedDoc?.content}</ReactMarkdown>
             </div>
           </div>
@@ -552,7 +552,7 @@ Try asking me:
           <div className="card" style={{ padding: '1.5rem', height: 520, overflowY: 'auto' }}>
             <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '1rem' }}>AI Document Analysis</h3>
             {docAiAnswer ? (
-              <div style={{ fontSize: '0.9rem', lineHeight: 1.6 }}>
+              <div className="ai-markdown" style={{ fontSize: '0.9rem', lineHeight: 1.65 }}>
                 <ReactMarkdown>{docAiAnswer}</ReactMarkdown>
               </div>
             ) : (
@@ -602,7 +602,7 @@ Try asking me:
           </form>
 
           {planOutput && (
-            <div style={{ padding: '1.5rem', background: 'var(--gradient-soft)', borderRadius: '14px', border: '1px solid var(--border-blue)', lineHeight: 1.7 }}>
+            <div className="ai-markdown" style={{ padding: '1.5rem 1.75rem', background: 'var(--gradient-soft)', borderRadius: '14px', border: '1px solid var(--border-blue)', lineHeight: 1.7 }}>
               <ReactMarkdown>{planOutput}</ReactMarkdown>
             </div>
           )}
