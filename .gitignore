@@ -8,6 +8,7 @@ dist/
 .vscode/
 .DS_Store
 server/data/
+StudyClub-main/server/data/
 *.db
 *.db-shm
 *.db-wal

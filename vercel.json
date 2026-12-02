@@ -4,7 +4,7 @@
   "framework": "vite",
   "functions": {
     "api/[...route].js": {
-      "includeFiles": "{server/**,node_modules/sql.js/dist/sql-wasm.wasm}"
+      "includeFiles": "{StudyClub-main/server/**,node_modules/sql.js/dist/sql-wasm.wasm}"
     }
   },
   "rewrites": [
