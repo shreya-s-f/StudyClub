@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   User,
@@ -16,36 +16,107 @@ import {
   Building2,
   Target,
   Camera,
-  Settings
+  Settings,
+  Upload,
+  Link2,
+  Plus,
+  X,
+  Palette
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useClub } from '../contexts/ClubContext'
+import { HERO_AVATARS, PHOTO_AVATARS } from '../data/avatars'
 import toast from 'react-hot-toast'
 
-const AVATAR_PRESETS = [
-  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=180&q=80',
-  'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=180&q=80',
-  'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=180&q=80',
-  'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=180&q=80',
-  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=180&q=80'
+const BANNER_THEMES = [
+  { id: 'soft', label: 'Pastel Pink & Blue', bg: 'var(--gradient-soft)' },
+  { id: 'pink', label: 'Rose Blossom', bg: 'linear-gradient(135deg, #FCE7F3 0%, #FFF1F7 55%, #FFFFFF 100%)' },
+  { id: 'blue', label: 'Sky Breeze', bg: 'linear-gradient(135deg, #E0F2FE 0%, #F0F9FF 55%, #FFFFFF 100%)' },
+  { id: 'aurora', label: 'Vibrant Aurora', bg: 'linear-gradient(135deg, rgba(244,114,182,0.22) 0%, rgba(255,255,255,0.92) 50%, rgba(56,189,248,0.22) 100%)' }
+]
+
+const FRAME_COLORS = [
+  { id: 'white', label: 'Crisp White', border: '#FFFFFF' },
+  { id: 'pink', label: 'Rose Pink', border: '#EC4899' },
+  { id: 'blue', label: 'Sky Blue', border: '#0EA5E9' },
+  { id: 'purple', label: 'Indigo', border: '#6366F1' },
+  { id: 'gold', label: 'Scholar Gold', border: '#F59E0B' }
 ]
 
 export default function ProfilePage() {
-  const { user, updateUserProfile } = useAuth()
+  const { user, updateUserProfile, checkUsernameAvailability } = useAuth()
   const { clubs } = useClub()
+  const fileInputRef = useRef(null)
 
   const [name, setName] = useState(user?.name || '')
+  const [username, setUsername] = useState(user?.username || '')
   const [email, setEmail] = useState(user?.email || '')
   const [major, setMajor] = useState(user?.major || 'Computer Science & AI')
   const [university, setUniversity] = useState(user?.university || 'Global Tech University')
+  const [targetExam, setTargetExam] = useState(user?.targetExam || 'Fall Semester Finals')
   const [weeklyGoalHours, setWeeklyGoalHours] = useState(user?.weeklyGoalHours || 20)
   const [bio, setBio] = useState(
     user?.bio || 'Focused on mastering core concepts through Pomodoro sessions, collaborative study clubs, and active recall.'
   )
-  const [avatar, setAvatar] = useState(
-    user?.avatar || AVATAR_PRESETS[0]
-  )
+  const [avatar, setAvatar] = useState(user?.avatar || HERO_AVATARS[0].url)
+  const [customAvatarUrl, setCustomAvatarUrl] = useState('')
+  const [avatarTab, setAvatarTab] = useState('heroes') // 'heroes' | 'photos'
+  const [bannerTheme, setBannerTheme] = useState(user?.bannerTheme || 'soft')
+  const [frameColor, setFrameColor] = useState(user?.frameColor || 'pink')
+  const [subjects, setSubjects] = useState(user?.subjects || ['Quantum Physics', 'Machine Learning', 'Calculus'])
+  const [newSubject, setNewSubject] = useState('')
   const [saving, setSaving] = useState(false)
+
+  const handlePhotoUpload = (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please choose an image file (PNG, JPG, WebP, SVG)')
+      return
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error('Please select an image smaller than 2 MB')
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setAvatar(reader.result)
+        updateUserProfile({ avatar: reader.result })
+        toast.success('Custom photo uploaded and applied!')
+      }
+    }
+    reader.readAsDataURL(file)
+  }
+
+  const handleApplyCustomUrl = () => {
+    if (!customAvatarUrl.trim()) return
+    setAvatar(customAvatarUrl.trim())
+    updateUserProfile({ avatar: customAvatarUrl.trim() })
+    setCustomAvatarUrl('')
+    toast.success('Avatar updated from URL!')
+  }
+
+  const handleSelectAvatar = (url, label) => {
+    setAvatar(url)
+    updateUserProfile({ avatar: url })
+    toast.success(`${label} avatar selected!`)
+  }
+
+  const handleAddSubject = () => {
+    const trimmed = newSubject.trim()
+    if (!trimmed) return
+    if (subjects.includes(trimmed)) {
+      toast.error('Subject already added')
+      return
+    }
+    setSubjects([...subjects, trimmed])
+    setNewSubject('')
+  }
+
+  const handleRemoveSubject = (sub) => {
+    setSubjects(subjects.filter((s) => s !== sub))
+  }
 
   const handleSaveProfile = (e) => {
     e.preventDefault()
@@ -53,18 +124,38 @@ export default function ProfilePage() {
       toast.error('Full name cannot be empty')
       return
     }
+
+    const cleanUsername = username.trim().toLowerCase().replace(/\s+/g, '')
+    if (!cleanUsername) {
+      toast.error('Username cannot be empty')
+      return
+    }
+
+    if (cleanUsername !== (user?.username || '').toLowerCase()) {
+      const check = checkUsernameAvailability(cleanUsername)
+      if (!check.available) {
+        toast.error(check.message)
+        return
+      }
+    }
+
     setSaving(true)
     try {
       updateUserProfile({
         name: name.trim(),
+        username: cleanUsername,
         email: email.trim(),
         major: major.trim(),
         university: university.trim(),
+        targetExam: targetExam.trim(),
         weeklyGoalHours: Number(weeklyGoalHours) || 20,
         bio: bio.trim(),
-        avatar
+        avatar,
+        bannerTheme,
+        frameColor,
+        subjects
       })
-      toast.success('Profile updated successfully!')
+      toast.success('Profile & customizations saved!')
     } catch {
       toast.error('Failed to update profile')
     } finally {
@@ -75,6 +166,8 @@ export default function ProfilePage() {
   const xp = user?.xp || 3650
   const level = user?.level || 5
   const xpProgress = Math.min(100, Math.round((xp / 5000) * 100))
+  const activeBanner = BANNER_THEMES.find((b) => b.id === bannerTheme) || BANNER_THEMES[0]
+  const activeFrame = FRAME_COLORS.find((f) => f.id === frameColor) || FRAME_COLORS[1]
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem', width: '100%' }}>
@@ -83,7 +176,7 @@ export default function ProfilePage() {
         className="card"
         style={{
           padding: '2rem',
-          background: 'var(--gradient-soft)',
+          background: activeBanner.bg,
           border: '1px solid var(--border)',
           display: 'flex',
           justifyContent: 'space-between',
@@ -98,32 +191,44 @@ export default function ProfilePage() {
               src={avatar}
               alt={name || 'User Avatar'}
               style={{
-                width: 92,
-                height: 92,
+                width: 98,
+                height: 98,
                 borderRadius: '50%',
                 objectFit: 'cover',
-                border: '4px solid white',
-                boxShadow: 'var(--shadow-md)'
+                border: `4px solid ${activeFrame.border}`,
+                boxShadow: 'var(--shadow-md)',
+                background: '#FFFFFF'
               }}
             />
-            <span
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
               style={{
                 position: 'absolute',
                 bottom: 2,
                 right: 2,
-                width: 28,
-                height: 28,
+                width: 30,
+                height: 30,
                 borderRadius: '50%',
                 background: 'var(--gradient-brand)',
                 color: 'white',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                border: '2px solid white'
+                border: '2px solid white',
+                cursor: 'pointer'
               }}
+              title="Upload custom profile photo"
             >
-              <Camera size={13} />
-            </span>
+              <Camera size={14} />
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handlePhotoUpload}
+              style={{ display: 'none' }}
+            />
           </div>
 
           <div>
@@ -131,19 +236,24 @@ export default function ProfilePage() {
               <span className="badge badge-pink">
                 {user?.role === 'admin' ? <><ShieldCheck size={12} /> Administrator</> : <><GraduationCap size={12} /> Student Scholar</>}
               </span>
-              <span className="badge badge-blue font-mono">@{user?.username || 'scholar'}</span>
+              <span className="badge badge-blue font-mono">@{username || user?.username || 'scholar'}</span>
               <span className="badge badge-purple"><Flame size={12} /> {user?.streak || 7} Day Streak</span>
             </div>
-            <h1 style={{ fontSize: '1.9rem', fontWeight: 800, margin: 0 }}>{name || user?.name || 'Student'}</h1>
+            <h1 style={{ fontSize: '1.95rem', fontWeight: 800, margin: 0 }}>{name || user?.name || 'Student'}</h1>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginTop: 4 }}>
-              {major} · {university}
+              {major} · {university} · Goal: <strong>{targetExam}</strong>
             </p>
           </div>
         </div>
 
-        <Link to="/settings" className="btn btn-secondary">
-          <Settings size={16} /> Account Settings
-        </Link>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button type="button" onClick={() => fileInputRef.current?.click()} className="btn btn-primary">
+            <Upload size={15} /> Upload Photo
+          </button>
+          <Link to="/settings" className="btn btn-secondary">
+            <Settings size={16} /> Settings
+          </Link>
+        </div>
       </div>
 
       {/* ── ACADEMIC STATS ROW ── */}
@@ -188,37 +298,16 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      {/* ── MAIN PROFILE FORM & CLUBS ── */}
+      {/* ── MAIN PROFILE EDITOR & AVATAR STUDIO ── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '1.5rem' }}>
+        {/* Left: Editable Student Details */}
         <form onSubmit={handleSaveProfile} className="card" style={{ padding: '1.75rem', display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0 }}>Personal & Academic Details</h2>
-            <span className="badge badge-blue">Editable</span>
+            <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0 }}>Edit Profile Details</h2>
+            <span className="badge badge-blue">Live Sync</span>
           </div>
 
-          {/* Avatar Picker */}
-          <div>
-            <label className="label">Choose Profile Avatar</label>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              {AVATAR_PRESETS.map((preset, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => setAvatar(preset)}
-                  style={{
-                    padding: 2,
-                    borderRadius: '50%',
-                    border: avatar === preset ? '3px solid var(--accent)' : '2px solid var(--border)',
-                    transition: 'transform 0.15s'
-                  }}
-                >
-                  <img src={preset} alt={`Preset ${idx + 1}`} style={{ width: 42, height: 42, borderRadius: '50%', objectFit: 'cover', display: 'block' }} />
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem' }}>
             <div>
               <label className="label">Full Name</label>
               <div style={{ position: 'relative' }}>
@@ -228,12 +317,18 @@ export default function ProfilePage() {
             </div>
 
             <div>
-              <label className="label">Unique Username</label>
-              <input className="input font-mono" value={`@${user?.username || 'scholar'}`} disabled style={{ opacity: 0.75, cursor: 'not-allowed' }} />
+              <label className="label">Username</label>
+              <input
+                className="input font-mono"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="unique_handle"
+                required
+              />
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem' }}>
             <div>
               <label className="label">Email Address</label>
               <div style={{ position: 'relative' }}>
@@ -243,7 +338,7 @@ export default function ProfilePage() {
             </div>
 
             <div>
-              <label className="label">Major / Department</label>
+              <label className="label">Major / Stream</label>
               <div style={{ position: 'relative' }}>
                 <BookOpen size={15} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
                 <input className="input" style={{ paddingLeft: 36 }} value={major} onChange={(e) => setMajor(e.target.value)} />
@@ -251,7 +346,7 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '1rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem' }}>
             <div>
               <label className="label">University / School</label>
               <div style={{ position: 'relative' }}>
@@ -261,24 +356,61 @@ export default function ProfilePage() {
             </div>
 
             <div>
-              <label className="label">Weekly Goal (Hours)</label>
-              <div style={{ position: 'relative' }}>
-                <Target size={15} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                <input
-                  type="number"
-                  min={1}
-                  max={100}
-                  className="input"
-                  style={{ paddingLeft: 36 }}
-                  value={weeklyGoalHours}
-                  onChange={(e) => setWeeklyGoalHours(e.target.value)}
-                />
-              </div>
+              <label className="label">Target Exam / Goal</label>
+              <input className="input" value={targetExam} onChange={(e) => setTargetExam(e.target.value)} placeholder="e.g. Finals, MCAT, JEE" />
             </div>
           </div>
 
           <div>
-            <label className="label">Bio & Study Goals</label>
+            <label className="label">Weekly Focus Goal (Hours)</label>
+            <div style={{ position: 'relative' }}>
+              <Target size={15} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+              <input
+                type="number"
+                min={1}
+                max={100}
+                className="input"
+                style={{ paddingLeft: 36 }}
+                value={weeklyGoalHours}
+                onChange={(e) => setWeeklyGoalHours(e.target.value)}
+              />
+            </div>
+          </div>
+
+          {/* Favorite Subjects / Tags */}
+          <div>
+            <label className="label">My Study Subjects</label>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+              {subjects.map((sub) => (
+                <span key={sub} className="badge badge-pink" style={{ gap: 6 }}>
+                  {sub}
+                  <button type="button" onClick={() => handleRemoveSubject(sub)} style={{ color: 'var(--accent)', display: 'inline-flex' }}>
+                    <X size={12} />
+                  </button>
+                </span>
+              ))}
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input
+                className="input"
+                placeholder="Add a subject (e.g. Organic Chemistry)..."
+                value={newSubject}
+                onChange={(e) => setNewSubject(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    handleAddSubject()
+                  }
+                }}
+              />
+              <button type="button" onClick={handleAddSubject} className="btn btn-secondary">
+                <Plus size={15} /> Add
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label className="label">Bio & Study Motto</label>
             <textarea
               className="input"
               rows={3}
@@ -295,21 +427,152 @@ export default function ProfilePage() {
           </div>
         </form>
 
-        {/* Right Column: Active Memberships & Badges */}
+        {/* Right: Avatar Studio & Theme Customizer */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-          <div className="card" style={{ padding: '1.75rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-              <h3 style={{ fontSize: '1.15rem', fontWeight: 800, margin: 0 }}>My Study Clubs</h3>
+          <div className="card" style={{ padding: '1.75rem', display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <h3 style={{ fontSize: '1.18rem', fontWeight: 800, margin: 0 }}>🦸 Avatar & Photo Studio</h3>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button
+                  type="button"
+                  onClick={() => setAvatarTab('heroes')}
+                  className={`tab-btn ${avatarTab === 'heroes' ? 'active' : ''}`}
+                  style={{ padding: '5px 12px', fontSize: '0.78rem' }}
+                >
+                  Heroes & Characters
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAvatarTab('photos')}
+                  className={`tab-btn ${avatarTab === 'photos' ? 'active' : ''}`}
+                  style={{ padding: '5px 12px', fontSize: '0.78rem' }}
+                >
+                  Portraits
+                </button>
+              </div>
+            </div>
+
+            {avatarTab === 'heroes' ? (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(76px, 1fr))', gap: 10 }}>
+                {HERO_AVATARS.map((hero) => {
+                  const selected = avatar === hero.url
+                  return (
+                    <button
+                      key={hero.id}
+                      type="button"
+                      onClick={() => handleSelectAvatar(hero.url, hero.label)}
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: 5,
+                        padding: '8px 4px',
+                        borderRadius: '14px',
+                        background: selected ? 'var(--accent-soft)' : 'var(--bg-secondary)',
+                        border: selected ? '2px solid var(--accent)' : '1px solid var(--border)',
+                        transition: 'transform 0.15s'
+                      }}
+                    >
+                      <img src={hero.url} alt={hero.label} style={{ width: 52, height: 52, borderRadius: '50%', objectFit: 'cover' }} />
+                      <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-primary)' }}>{hero.label}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            ) : (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                {PHOTO_AVATARS.map((preset, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => handleSelectAvatar(preset, `Portrait ${idx + 1}`)}
+                    style={{
+                      padding: 2,
+                      borderRadius: '50%',
+                      border: avatar === preset ? '3px solid var(--accent)' : '2px solid var(--border)'
+                    }}
+                  >
+                    <img src={preset} alt={`Portrait ${idx + 1}`} style={{ width: 54, height: 54, borderRadius: '50%', objectFit: 'cover', display: 'block' }} />
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Upload or Paste URL */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 6, borderTop: '1px solid var(--border)' }}>
+              <label className="label" style={{ marginBottom: 0 }}>Or Paste Custom Image URL</label>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <div style={{ position: 'relative', flex: 1 }}>
+                  <Link2 size={14} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+                  <input
+                    className="input"
+                    style={{ paddingLeft: 32 }}
+                    placeholder="https://example.com/my-photo.jpg"
+                    value={customAvatarUrl}
+                    onChange={(e) => setCustomAvatarUrl(e.target.value)}
+                  />
+                </div>
+                <button type="button" onClick={handleApplyCustomUrl} className="btn btn-secondary">
+                  Apply
+                </button>
+              </div>
+            </div>
+
+            {/* Frame & Banner Customization */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', paddingTop: 6, borderTop: '1px solid var(--border)' }}>
+              <div>
+                <label className="label" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <Palette size={13} /> Avatar Ring Color
+                </label>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {FRAME_COLORS.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setFrameColor(f.id)}
+                      title={f.label}
+                      style={{
+                        width: 26,
+                        height: 26,
+                        borderRadius: '50%',
+                        background: f.border,
+                        border: frameColor === f.id ? '3px solid var(--text-primary)' : '1px solid var(--border-strong)',
+                        boxShadow: 'var(--shadow-sm)'
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="label">Profile Banner Style</label>
+                <select
+                  className="input"
+                  value={bannerTheme}
+                  onChange={(e) => setBannerTheme(e.target.value)}
+                >
+                  {BANNER_THEMES.map((b) => (
+                    <option key={b.id} value={b.id}>{b.label}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* Study Clubs & Badges */}
+          <div className="card" style={{ padding: '1.5rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
+              <h3 style={{ fontSize: '1.08rem', fontWeight: 800, margin: 0 }}>My Study Clubs</h3>
               <Link to="/clubs" className="btn btn-ghost" style={{ fontSize: '0.8rem', padding: '4px 10px' }}>
-                Manage Clubs →
+                Manage →
               </Link>
             </div>
-            <div style={{ display: 'grid', gap: 10 }}>
+            <div style={{ display: 'grid', gap: 8 }}>
               {clubs.map((club) => (
                 <div
                   key={club.id}
                   style={{
-                    padding: '0.9rem 1rem',
+                    padding: '0.75rem 1rem',
                     borderRadius: '12px',
                     background: 'var(--bg-secondary)',
                     border: '1px solid var(--border-blue)',
@@ -318,20 +581,17 @@ export default function ProfilePage() {
                     alignItems: 'center'
                   }}
                 >
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>{club.name}</div>
-                    <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>{club.description}</div>
-                  </div>
+                  <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{club.name}</div>
                   <span className="badge badge-pink font-mono">{club.join_code}</span>
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="card" style={{ padding: '1.75rem', background: 'var(--gradient-soft)', border: '1px solid var(--border)' }}>
+          <div className="card" style={{ padding: '1.5rem', background: 'var(--gradient-soft)', border: '1px solid var(--border)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-              <Sparkles size={18} color="var(--accent)" />
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, margin: 0 }}>Earned Academic Badges</h3>
+              <Sparkles size={17} color="var(--accent)" />
+              <h3 style={{ fontSize: '1.05rem', fontWeight: 800, margin: 0 }}>Earned Academic Badges</h3>
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <span className="badge badge-pink">🔥 7-Day Streak</span>
