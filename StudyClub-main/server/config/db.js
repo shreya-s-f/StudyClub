@@ -199,9 +199,46 @@ export function initDatabase() {
     CREATE INDEX IF NOT EXISTS idx_audit_action ON audit_logs(action);
     CREATE INDEX IF NOT EXISTS idx_audit_performed_by ON audit_logs(performed_by);
     CREATE INDEX IF NOT EXISTS idx_audit_timestamp ON audit_logs(timestamp);
+
+    CREATE TABLE IF NOT EXISTS study_sessions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      day_key TEXT NOT NULL CHECK (day_key IN ('Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun')),
+      hours REAL NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL,
+      UNIQUE(user_id, day_key)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_study_sessions_user ON study_sessions(user_id);
   `)
 
   seedInitialData()
+  seedStudySessionsIfMissing()
+}
+
+function seedStudySessionsIfMissing() {
+  const existing = db.prepare('SELECT COUNT(*) AS cnt FROM study_sessions').get().cnt
+  if (existing > 0) return
+
+  const now = new Date().toISOString()
+  const insertSession = db.prepare(`
+    INSERT OR IGNORE INTO study_sessions (id, user_id, day_key, hours, updated_at)
+    VALUES (?, ?, ?, ?, ?)
+  `)
+
+  const studentPresets = {
+    'usr-student-1': { Mon: 4.5, Tue: 6.0, Wed: 5.2, Thu: 7.5, Fri: 3.8, Sat: 6.5, Sun: 3.0 },
+    'usr-student-2': { Mon: 3.0, Tue: 4.2, Wed: 6.8, Thu: 5.0, Fri: 7.2, Sat: 4.5, Sun: 2.5 },
+    'usr-student-3': { Mon: 5.5, Tue: 3.5, Wed: 4.0, Thu: 4.8, Fri: 6.0, Sat: 7.0, Sun: 4.2 }
+  }
+
+  for (const [userId, days] of Object.entries(studentPresets)) {
+    const userExists = db.prepare('SELECT id FROM users WHERE id = ?').get(userId)
+    if (!userExists) continue
+    for (const [dayKey, hours] of Object.entries(days)) {
+      insertSession.run(`ss-${userId}-${dayKey}`, userId, dayKey, hours, now)
+    }
+  }
 }
 
 function seedInitialData() {
