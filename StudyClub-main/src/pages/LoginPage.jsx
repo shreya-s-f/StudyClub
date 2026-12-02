@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import activeClubPreviewImg from '../assets/active-club-preview.png'
 import {
   BookOpen,
   Sparkles,
@@ -777,60 +776,6 @@ export default function LoginPage() {
           </div>
         </div>
       </main>
-
-      {/* ── BOTTOM SPOTLIGHT BAR WITH ATTACHED PHOTO ── */}
-      <footer
-        style={{
-          background: 'rgba(255, 255, 255, 0.88)',
-          backdropFilter: 'blur(14px)',
-          WebkitBackdropFilter: 'blur(14px)',
-          borderTop: '1px solid var(--border)',
-          padding: '1.5rem 2.5rem',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '1.25rem'
-        }}
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span className="badge badge-pink">Featured Live Club</span>
-            <span className="badge badge-blue">Code: QUANTUM42</span>
-          </div>
-          <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-            Study Together in Real-Time — <span className="gradient-text">Quantum Physics Guild</span>
-          </div>
-          <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-            Sign in or sign up above to join active study rooms, AI flashcards, quizzes, and academic planners.
-          </div>
-        </div>
-
-        <div
-          style={{
-            background: '#FFFFFF',
-            border: '1px solid var(--border-blue)',
-            borderRadius: '14px',
-            padding: '0.5rem 0.75rem',
-            boxShadow: 'var(--shadow-sm)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 12
-          }}
-        >
-          <img
-            src={activeClubPreviewImg}
-            alt="Active Club — Quantum Physics Guild"
-            style={{
-              height: 72,
-              width: 'auto',
-              borderRadius: '8px',
-              display: 'block',
-              objectFit: 'contain'
-            }}
-          />
-        </div>
-      </footer>
     </div>
   )
 }
