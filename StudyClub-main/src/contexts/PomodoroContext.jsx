@@ -58,7 +58,9 @@ export function PomodoroProvider({ children }) {
 
             if (mode === 'work') {
               setCompletedSessionsCount(c => c + 1)
-              db.recordPomodoroSession(durationMinutes)
+              Promise.resolve(db.recordPomodoroSession(durationMinutes)).then(() => {
+                window.dispatchEvent(new CustomEvent('studyclub:study-updated'))
+              }).catch(() => {})
               toast.success(`🎉 Focus session completed! Time for a break. (+${durationMinutes} mins)`)
               switchMode('shortBreak')
             } else {
