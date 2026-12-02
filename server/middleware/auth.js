@@ -4,11 +4,11 @@ import { sanitizeUser } from '../utils/sanitize.js'
 import { recordAuditLog } from '../services/auditService.js'
 
 const getJwtSecret = () => {
-  const secret = process.env.JWT_SECRET
-  if (!secret) {
-    throw new Error('JWT_SECRET environment variable is not configured.')
+  if (process.env.JWT_SECRET) return process.env.JWT_SECRET
+  if (process.env.VERCEL) {
+    return `studyclub_${process.env.VERCEL_PROJECT_ID || process.env.VERCEL_URL || 'serverless_key'}`
   }
-  return secret
+  throw new Error('JWT_SECRET environment variable is not configured.')
 }
 
 export function signToken(user) {

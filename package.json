@@ -2,10 +2,21 @@
   "name": "studyclub-root",
   "private": true,
   "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "npm run dev --prefix StudyClub-main",
     "start": "npm run dev --prefix StudyClub-main",
     "build": "npm run build --prefix StudyClub-main",
     "preview": "npm run preview --prefix StudyClub-main"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2"
   }
 }

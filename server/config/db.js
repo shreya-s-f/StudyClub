@@ -3,7 +3,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import bcrypt from 'bcryptjs'
 
-const dbFilePath = path.resolve(process.cwd(), process.env.DB_PATH || './data/studyclub.db')
+const defaultDbPath = process.env.VERCEL ? '/tmp/studyclub.db' : './data/studyclub.db'
+const dbFilePath = path.resolve(process.cwd(), process.env.DB_PATH || defaultDbPath)
 fs.mkdirSync(path.dirname(dbFilePath), { recursive: true })
 
 export const db = new DatabaseSync(dbFilePath)

@@ -2,9 +2,18 @@
   "buildCommand": "npm run build",
   "outputDirectory": "StudyClub-main/dist",
   "framework": "vite",
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "server/**"
+    }
+  },
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/api/(.*)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
   ]
