@@ -40,6 +40,8 @@ export default function DashboardPage() {
   const [tasks, setTasks] = useState([])
   const [notes, setNotes] = useState([])
   const [flashcards, setFlashcards] = useState([])
+  const [quickCardIndex, setQuickCardIndex] = useState(0)
+  const [quickCardFlipped, setQuickCardFlipped] = useState(false)
   const [quoteIndex] = useState(Math.floor(Math.random() * DAILY_QUOTES.length))
   const [showTaskModal, setShowTaskModal] = useState(false)
   const [newTaskTitle, setNewTaskTitle] = useState('')
@@ -440,6 +442,63 @@ export default function DashboardPage() {
                 </div>
               ))}
             </div>
+          </div>
+
+          {/* Quick Active Recall Flashcard Widget */}
+          <div className="card" style={{ padding: '1.5rem', background: 'var(--gradient-soft)', border: '1px solid var(--border-blue)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+              <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>⚡ Quick Active Recall</h3>
+              <button type="button" onClick={() => navigate('/ai')} className="btn btn-ghost" style={{ fontSize: '0.75rem', padding: '4px 8px' }}>
+                AI Deck
+              </button>
+            </div>
+            {flashcards.length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div
+                  onClick={() => setQuickCardFlipped(!quickCardFlipped)}
+                  style={{
+                    padding: '1.15rem',
+                    borderRadius: 14,
+                    background: 'var(--bg-card-solid)',
+                    border: '1px solid var(--border)',
+                    cursor: 'pointer',
+                    minHeight: 110,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'center',
+                    textAlign: 'center',
+                    boxShadow: 'var(--shadow-sm)'
+                  }}
+                >
+                  <span className="badge badge-pink" style={{ alignSelf: 'center', marginBottom: 8, fontSize: '0.68rem' }}>
+                    {quickCardFlipped ? 'ANSWER (Click to flip)' : 'QUESTION (Click to reveal)'}
+                  </span>
+                  <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    {quickCardFlipped
+                      ? flashcards[quickCardIndex % flashcards.length].back
+                      : flashcards[quickCardIndex % flashcards.length].front}
+                  </div>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                  <span>Card {(quickCardIndex % flashcards.length) + 1} of {flashcards.length}</span>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    style={{ padding: '5px 12px', fontSize: '0.75rem' }}
+                    onClick={() => {
+                      setQuickCardFlipped(false)
+                      setQuickCardIndex((i) => i + 1)
+                    }}
+                  >
+                    Next Card →
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', margin: 0 }}>
+                Generate your first AI flashcard deck in the AI Assistant tab!
+              </p>
+            )}
           </div>
         </div>
       </div>
