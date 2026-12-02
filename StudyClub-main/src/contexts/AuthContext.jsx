@@ -94,6 +94,15 @@ export function AuthProvider({ children }) {
     }
   }, [refreshAnnouncements])
 
+  // Real-time announcements polling while authenticated
+  useEffect(() => {
+    if (!user) return
+    const interval = setInterval(() => {
+      refreshAnnouncements()
+    }, 20000)
+    return () => clearInterval(interval)
+  }, [user, refreshAnnouncements])
+
   const hasRegisteredUsers = async () => {
     try {
       const data = await apiRequest('/api/auth/has-users')

@@ -150,6 +150,15 @@ export default function AdminPage() {
 
   useEffect(() => {
     loadPlatformData()
+    const interval = setInterval(() => {
+      loadPlatformData()
+    }, 15000)
+    const onFocus = () => loadPlatformData()
+    window.addEventListener('focus', onFocus)
+    return () => {
+      clearInterval(interval)
+      window.removeEventListener('focus', onFocus)
+    }
   }, [])
 
   // Refetch users when user filters change

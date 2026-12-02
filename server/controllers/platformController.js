@@ -40,6 +40,8 @@ export function getActiveAnnouncementsForUser(req, res) {
   })
 }
 
+// ── STUDY CLUBS ──
+
 export function listStudyClubs(req, res) {
   const clubs = db.prepare(`
     SELECT c.*,
@@ -60,7 +62,8 @@ export function createStudyClub(req, res) {
 
   const now = new Date().toISOString()
   const id = `club-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`
-  const joinCode = Math.random().toString(36).substring(2, 8).toUpperCase()
+  const prefix = String(name).replace(/[^a-zA-Z0-9]/g, '').substring(0, 6).toUpperCase() || 'CLUB'
+  const joinCode = `${prefix}${Math.floor(100 + Math.random() * 900)}`
 
   db.prepare(`
     INSERT INTO study_clubs (id, name, join_code, owner_id, owner_name, description, status, created_at, updated_at)
@@ -70,8 +73,198 @@ export function createStudyClub(req, res) {
   db.prepare(`
     INSERT INTO club_members (id, club_id, user_id, role, joined_at)
     VALUES (?, ?, ?, 'owner', ?)
-  `).run(`cm-${Date.now()}`, id, req.user.id, now)
+  `).run(`cm-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, id, req.user.id, now)
 
   const club = db.prepare('SELECT *, 1 AS member_count FROM study_clubs WHERE id = ?').get(id)
   res.status(201).json({ club })
+}
+
+export function joinStudyClubByCode(req, res) {
+  const code = String(req.body?.code || '').trim().toUpperCase()
+  if (!code) {
+    return res.status(400).json({ error: 'Join code is required.' })
+  }
+
+  const club = db.prepare("SELECT * FROM study_clubs WHERE UPPER(join_code) = ? AND status = 'active'").get(code)
+  if (!club) {
+    return res.status(404).json({ error: 'Invalid Study Club code! Please check and try again.' })
+  }
+
+  const existing = db.prepare('SELECT id FROM club_members WHERE club_id = ? AND user_id = ?').get(club.id, req.user.id)
+  if (!existing) {
+    db.prepare(`
+      INSERT INTO club_members (id, club_id, user_id, role, joined_at)
+      VALUES (?, ?, ?, 'member', ?)
+    `).run(`cm-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, club.id, req.user.id, new Date().toISOString())
+  }
+
+  const updated = db.prepare(`
+    SELECT c.*, (SELECT COUNT(*) FROM club_members cm WHERE cm.club_id = c.id) AS member_count
+    FROM study_clubs c WHERE c.id = ?
+  `).get(club.id)
+
+  res.json({ club: updated })
+}
+
+export function deleteOwnStudyClub(req, res) {
+  const club = db.prepare('SELECT * FROM study_clubs WHERE id = ?').get(req.params.id)
+  if (!club) return res.status(404).json({ error: 'Study club not found.' })
+
+  if (club.owner_id !== req.user.id && req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Only the club owner or an administrator can delete this club.' })
+  }
+
+  db.prepare("UPDATE study_clubs SET status = 'archived', updated_at = ? WHERE id = ?")
+    .run(new Date().toISOString(), club.id)
+
+  res.json({ ok: true })
+}
+
+// ── TASKS ──
+
+export function listTasks(req, res) {
+  const rows = req.user.role === 'admin'
+    ? db.prepare('SELECT * FROM tasks ORDER BY created_at DESC').all()
+    : db.prepare('SELECT * FROM tasks WHERE user_id = ? ORDER BY created_at DESC').all(req.user.id)
+
+  res.json({
+    tasks: rows.map(t => ({
+      ...t,
+      is_completed: Boolean(t.is_completed)
+    }))
+  })
+}
+
+export function createTask(req, res) {
+  const { title, club_id = null, club_name = null, status = 'todo', priority = 'medium', due_date = null } = req.body || {}
+  if (!title || !String(title).trim()) {
+    return res.status(400).json({ error: 'Task title is required.' })
+  }
+
+  const now = new Date().toISOString()
+  const id = `task-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`
+  const isCompleted = status === 'completed' ? 1 : 0
+
+  db.prepare(`
+    INSERT INTO tasks (id, user_id, club_id, club_name, title, is_completed, status, priority, due_date, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(id, req.user.id, club_id, club_name, String(title).trim(), isCompleted, status, priority, due_date, now, now)
+
+  const row = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id)
+  res.status(201).json({ task: { ...row, is_completed: Boolean(row.is_completed) } })
+}
+
+export function updateTask(req, res) {
+  const existing = db.prepare('SELECT * FROM tasks WHERE id = ?').get(req.params.id)
+  if (!existing) return res.status(404).json({ error: 'Task not found.' })
+  if (existing.user_id !== req.user.id && req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'You cannot modify another user’s task.' })
+  }
+
+  const { title, is_completed, status, priority, due_date } = req.body || {}
+  const nextCompleted = is_completed !== undefined
+    ? (is_completed ? 1 : 0)
+    : (status === 'completed' ? 1 : existing.is_completed)
+  const nextStatus = status !== undefined
+    ? status
+    : (is_completed !== undefined ? (is_completed ? 'completed' : 'todo') : existing.status)
+
+  db.prepare(`
+    UPDATE tasks SET title = ?, is_completed = ?, status = ?, priority = ?, due_date = ?, updated_at = ?
+    WHERE id = ?
+  `).run(
+    title !== undefined ? String(title).trim() : existing.title,
+    nextCompleted,
+    nextStatus,
+    priority !== undefined ? priority : existing.priority,
+    due_date !== undefined ? due_date : existing.due_date,
+    new Date().toISOString(),
+    existing.id
+  )
+
+  const updated = db.prepare('SELECT * FROM tasks WHERE id = ?').get(existing.id)
+  res.json({ task: { ...updated, is_completed: Boolean(updated.is_completed) } })
+}
+
+export function deleteTask(req, res) {
+  const existing = db.prepare('SELECT * FROM tasks WHERE id = ?').get(req.params.id)
+  if (!existing) return res.status(404).json({ error: 'Task not found.' })
+  if (existing.user_id !== req.user.id && req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'You cannot delete another user’s task.' })
+  }
+
+  db.prepare('DELETE FROM tasks WHERE id = ?').run(existing.id)
+  res.json({ ok: true })
+}
+
+// ── NOTES / SHARED RESOURCES ──
+
+export function listNotes(req, res) {
+  const rows = db.prepare('SELECT * FROM notes ORDER BY created_at DESC').all()
+  res.json({ notes: rows })
+}
+
+export function createNote(req, res) {
+  const { title, content = '', club_id = null, club_name = null, type = 'text', url = null } = req.body || {}
+  if (!title || !String(title).trim()) {
+    return res.status(400).json({ error: 'Note title is required.' })
+  }
+
+  const now = new Date().toISOString()
+  const id = `note-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`
+
+  db.prepare(`
+    INSERT INTO notes (id, user_id, club_id, club_name, type, title, content, url, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(id, req.user.id, club_id, club_name, type, String(title).trim(), content, url, now)
+
+  const note = db.prepare('SELECT * FROM notes WHERE id = ?').get(id)
+  res.status(201).json({ note })
+}
+
+export function deleteNote(req, res) {
+  const existing = db.prepare('SELECT * FROM notes WHERE id = ?').get(req.params.id)
+  if (!existing) return res.status(404).json({ error: 'Note not found.' })
+  if (existing.user_id !== req.user.id && req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Forbidden.' })
+  }
+  db.prepare('DELETE FROM notes WHERE id = ?').run(existing.id)
+  res.json({ ok: true })
+}
+
+// ── LEADERBOARD & POMODORO ──
+
+export function getLeaderboard(req, res) {
+  const rows = db.prepare(`
+    SELECT id AS user_id, name, username, avatar, total_hours, pomodoros AS pomodoros_completed, streak, level
+    FROM users
+    WHERE status = 'active'
+    ORDER BY total_hours DESC, pomodoros DESC
+    LIMIT 20
+  `).all()
+
+  const leaderboard = rows.map((r, i) => ({
+    rank: i + 1,
+    ...r,
+    quiz_score: Math.min(100, 80 + (r.level || 1) * 2)
+  }))
+
+  res.json({ leaderboard })
+}
+
+export function recordPomodoroSession(req, res) {
+  const durationMinutes = Math.max(1, Number(req.body?.durationMinutes) || 25)
+  const addedHours = Number((durationMinutes / 60).toFixed(2))
+  const now = new Date().toISOString()
+
+  db.prepare(`
+    UPDATE users
+    SET pomodoros = pomodoros + 1,
+        total_hours = ROUND(total_hours + ?, 2),
+        xp = xp + 25,
+        updated_at = ?
+    WHERE id = ?
+  `).run(addedHours, now, req.user.id)
+
+  res.json({ ok: true, addedHours })
 }

@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from './supabaseClient'
+import { apiRequest, getAuthToken } from './api'
 
 const STORAGE_KEYS = {
   CLUBS: 'studyclub_db_clubs',
@@ -282,6 +283,10 @@ function setLocalItem(key, value) {
 export const db = {
   // ── CLUBS ──
   async getClubs() {
+    if (getAuthToken()) {
+      const res = await apiRequest('/api/study-clubs')
+      return res.clubs || []
+    }
     if (isSupabaseConfigured) {
       const { data, error } = await supabase.from('clubs').select('*').order('created_at', { ascending: false })
       if (!error && data) return data
@@ -290,6 +295,14 @@ export const db = {
   },
 
   async createClub({ name, description, owner_name = 'You' }) {
+    if (getAuthToken()) {
+      const res = await apiRequest('/api/study-clubs', {
+        method: 'POST',
+        body: { name, description }
+      })
+      return res.club
+    }
+
     const joinCode = name.replace(/[^a-zA-Z0-9]/g, '').substring(0, 6).toUpperCase() + Math.floor(100 + Math.random() * 900)
     const newClub = {
       id: 'club-' + Date.now(),
@@ -314,6 +327,13 @@ export const db = {
   },
 
   async joinClubByCode(code) {
+    if (getAuthToken()) {
+      const res = await apiRequest('/api/study-clubs/join', {
+        method: 'POST',
+        body: { code }
+      })
+      return res.club
+    }
     const clubs = await this.getClubs()
     const target = clubs.find(c => c.join_code.trim().toUpperCase() === code.trim().toUpperCase())
     if (!target) throw new Error('Invalid Study Club code! Please check and try again.')
@@ -324,6 +344,10 @@ export const db = {
   },
 
   async deleteClub(id) {
+    if (getAuthToken()) {
+      await apiRequest(`/api/study-clubs/${encodeURIComponent(id)}`, { method: 'DELETE' })
+      return true
+    }
     if (isSupabaseConfigured) {
       await supabase.from('clubs').delete().eq('id', id)
     }
@@ -335,6 +359,10 @@ export const db = {
 
   // ── TASKS ──
   async getTasks() {
+    if (getAuthToken()) {
+      const res = await apiRequest('/api/tasks')
+      return res.tasks || []
+    }
     if (isSupabaseConfigured) {
       const { data, error } = await supabase.from('tasks').select('*').order('created_at', { ascending: false })
       if (!error && data) return data
@@ -343,6 +371,11 @@ export const db = {
   },
 
   async createTask(taskData) {
+    if (getAuthToken()) {
+      const res = await apiRequest('/api/tasks', { method: 'POST', body: taskData })
+      return res.task
+    }
+
     const newTask = {
       id: 'task-' + Date.now(),
       user_id: 'current-user',
@@ -365,6 +398,10 @@ export const db = {
   },
 
   async updateTask(id, updates) {
+    if (getAuthToken()) {
+      const res = await apiRequest(`/api/tasks/${encodeURIComponent(id)}`, { method: 'PATCH', body: updates })
+      return res.task
+    }
     if (isSupabaseConfigured) {
       await supabase.from('tasks').update(updates).eq('id', id)
     }
@@ -375,6 +412,10 @@ export const db = {
   },
 
   async deleteTask(id) {
+    if (getAuthToken()) {
+      await apiRequest(`/api/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' })
+      return
+    }
     if (isSupabaseConfigured) {
       await supabase.from('tasks').delete().eq('id', id)
     }
@@ -385,6 +426,10 @@ export const db = {
 
   // ── NOTES ──
   async getNotes() {
+    if (getAuthToken()) {
+      const res = await apiRequest('/api/notes')
+      return res.notes || []
+    }
     if (isSupabaseConfigured) {
       const { data, error } = await supabase.from('notes').select('*').order('created_at', { ascending: false })
       if (!error && data) return data
@@ -393,6 +438,10 @@ export const db = {
   },
 
   async createNote(noteData) {
+    if (getAuthToken()) {
+      const res = await apiRequest('/api/notes', { method: 'POST', body: noteData })
+      return res.note
+    }
     const newNote = {
       id: 'note-' + Date.now(),
       user_id: 'current-user',
@@ -412,6 +461,10 @@ export const db = {
   },
 
   async deleteNote(id) {
+    if (getAuthToken()) {
+      await apiRequest(`/api/notes/${encodeURIComponent(id)}`, { method: 'DELETE' })
+      return
+    }
     const notes = getLocalItem(STORAGE_KEYS.NOTES, DEFAULT_NOTES)
     const updated = notes.filter(n => n.id !== id)
     setLocalItem(STORAGE_KEYS.NOTES, updated)
@@ -466,10 +519,21 @@ export const db = {
 
   // ── LEADERBOARD ──
   async getLeaderboard() {
+    if (getAuthToken()) {
+      const res = await apiRequest('/api/leaderboard')
+      return res.leaderboard || []
+    }
     return getLocalItem(STORAGE_KEYS.LEADERBOARD, DEFAULT_LEADERBOARD)
   },
 
   async recordPomodoroSession(durationMinutes = 25) {
+    if (getAuthToken()) {
+      await apiRequest('/api/pomodoro', {
+        method: 'POST',
+        body: { durationMinutes }
+      })
+      return
+    }
     const leaderboard = getLocalItem(STORAGE_KEYS.LEADERBOARD, DEFAULT_LEADERBOARD)
     const updated = leaderboard.map(user => {
       if (user.user_id === 'current-user') {
