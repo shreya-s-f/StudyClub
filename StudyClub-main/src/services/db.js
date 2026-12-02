@@ -526,6 +526,41 @@ export const db = {
     return getLocalItem(STORAGE_KEYS.LEADERBOARD, DEFAULT_LEADERBOARD)
   },
 
+  async getWeeklyStudyHours(userId = 'current-user') {
+    if (getAuthToken()) {
+      const res = await apiRequest('/api/study-hours/weekly')
+      return res
+    }
+    const defaultDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => ({ day, hours: 0 }))
+    const stored = getLocalItem(`studyclub_weekly_hours_${userId}`, defaultDays)
+    const totalHours = Number(stored.reduce((s, d) => s + (Number(d.hours) || 0), 0).toFixed(2))
+    const maxHours = Math.max(...stored.map(d => Number(d.hours) || 0))
+    const peakDay = maxHours > 0 ? stored.find(d => Number(d.hours) === maxHours)?.day || null : null
+    return { days: stored, totalHours, peakDay }
+  },
+
+  async logStudyHours({ day, hours, userId = 'current-user' }) {
+    if (getAuthToken()) {
+      const res = await apiRequest('/api/study-hours', {
+        method: 'POST',
+        body: { day, hours }
+      })
+      return res
+    }
+    const defaultDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => ({ day: d, hours: 0 }))
+    const stored = getLocalItem(`studyclub_weekly_hours_${userId}`, defaultDays)
+    const updated = stored.map(d =>
+      d.day === day
+        ? { ...d, hours: Math.min(24, Number(((Number(d.hours) || 0) + Number(hours)).toFixed(2))) }
+        : d
+    )
+    setLocalItem(`studyclub_weekly_hours_${userId}`, updated)
+    const totalHours = Number(updated.reduce((s, d) => s + (Number(d.hours) || 0), 0).toFixed(2))
+    const maxHours = Math.max(...updated.map(d => Number(d.hours) || 0))
+    const peakDay = maxHours > 0 ? updated.find(d => Number(d.hours) === maxHours)?.day || null : null
+    return { days: updated, totalHours, peakDay }
+  },
+
   async recordPomodoroSession(durationMinutes = 25) {
     if (getAuthToken()) {
       await apiRequest('/api/pomodoro', {
