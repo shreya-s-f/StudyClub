@@ -229,5 +229,25 @@ Would you like me to generate a 5-question Quiz or a set of Flashcards on this e
 #### Action Plan:
 1. Review flashcards generated from these notes.
 2. Complete 1 focus Pomodoro session testing yourself without looking at solutions.`
+  },
+
+  async generateStudyPlan(subject = 'General Exam', daysUntilExam = 7) {
+    const prompt = `Create a practical ${daysUntilExam}-day study roadmap for a student preparing for "${subject}". Include daily focus blocks, active recall tasks, and review checkpoints.`
+    const apiResult = await callGeminiAPI(prompt)
+    if (apiResult) return apiResult
+
+    const days = Math.max(2, Math.min(14, Number(daysUntilExam) || 7))
+    return `### 📅 ${days}-Day Smart Study Roadmap: **${subject}**
+
+- **Phase 1 (Days 1–${Math.max(1, Math.floor(days * 0.4))}) — Concept Foundation**
+  - Break **${subject}** into 3–4 core chapters and map key definitions.
+  - Complete **2 × 25m Pomodoro sessions** per day + build a 10-card flashcard deck.
+- **Phase 2 (Days ${Math.max(2, Math.floor(days * 0.4) + 1)}–${Math.max(2, days - 1)}) — Practice & Active Recall**
+  - Solve timed practice questions in your **Study Club** room with peers.
+  - Take a 5-question AI Quiz daily and target weak areas immediately.
+- **Phase 3 (Day ${days}) — Final Mock & Rest**
+  - Do one timed mock review in the morning, review high-yield summary notes, and get 8 hours of sleep!
+
+> 💡 **Tip:** Add these milestones to your **Planner & Tasks** tab to track completion!`
   }
 }
