@@ -83,11 +83,25 @@ async function extractDocxText(arrayBuffer) {
         xmlBytes = (await decompressBytes(entryBytes, 'deflate-raw')) || entryBytes
       }
       const xml = new TextDecoder('utf-8', { fatal: false }).decode(xmlBytes)
+      try {
+        const doc = new DOMParser().parseFromString(xml, 'application/xml')
+        const pNodes = Array.from(doc.getElementsByTagNameNS('*', 'p'))
+        const lines = pNodes
+          .map((p) => {
+            const tNodes = Array.from(p.getElementsByTagNameNS('*', 't'))
+            return tNodes.map(t => t.textContent || '').join('').trim()
+          })
+          .filter(Boolean)
+        if (lines.length > 0) return lines.join('\n').trim()
+      } catch {
+        // Fallback to strict <w:t> regex below
+      }
+
       const paragraphs = xml.split('</w:p>').map((p) => {
-        const texts = [...p.matchAll(/<w:t[^>]*>([\s\S]*?)<\/w:t>/g)].map(m => m[1])
-        return texts.join('')
+        const texts = [...p.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)].map(m => m[1])
+        return texts.join('').replace(/<[^>]+>/g, ' ').trim()
       }).filter(Boolean)
-      return paragraphs.join('\n\n').trim()
+      return paragraphs.join('\n').trim()
     }
 
     if (compSize === 0) break
