@@ -1,19 +1,27 @@
 const geminiApiKey = import.meta.env.VITE_GEMINI_API_KEY
 
-// Helper for call to Gemini API if key is available
-async function callGeminiAPI(prompt, systemInstruction = '') {
+// Helper for call to Gemini API (supports text + optional multimodal image parts)
+async function callGeminiAPI(prompt, systemInstruction = '', inlineImage = null) {
   if (!geminiApiKey || geminiApiKey === 'your_gemini_api_key') {
     return null
   }
 
   try {
+    const parts = [{ text: (systemInstruction ? systemInstruction + '\n\n' : '') + prompt }]
+    if (inlineImage?.data && inlineImage?.mimeType) {
+      parts.push({
+        inline_data: {
+          mime_type: inlineImage.mimeType,
+          data: inlineImage.data
+        }
+      })
+    }
+
     const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiApiKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        contents: [
-          { role: 'user', parts: [{ text: (systemInstruction ? systemInstruction + '\n\n' : '') + prompt }] }
-        ]
+        contents: [{ role: 'user', parts }]
       })
     })
 
@@ -334,6 +342,101 @@ Would you like me to generate a 5-question Quiz or a set of Flashcards on this e
 
     lines.push('')
     lines.push(`> 💡 **Next Step:** Add these daily goals to your **Planner & Tasks** tab and start a **25m Pomodoro** on Day 1!`)
+    return lines.join('\n')
+  },
+
+  async analyzeStudyDocument({ title = 'Study Material', content = '', imageBase64 = null, mimeType = null, fileType = 'text' } = {}) {
+    const cleanText = String(content || '').trim()
+    const system = `You are a friendly teacher. Explain the uploaded study document, PDF, photo, or text in very simple, everyday English. Avoid complex jargon. Use short bullet points, explain any formulas in plain words, and always include 2 clear real-life examples and 2 quick self-check questions.`
+    const prompt = imageBase64
+      ? `Analyze this uploaded study photo ("${title}").${cleanText ? `\nStudent notes/question: "${cleanText}"` : ''}\nExplain what it shows in simple English with clear examples.`
+      : `Analyze this study document ("${title}"):\n\n${cleanText.slice(0, 12000)}`
+
+    const inlineImage = imageBase64 && mimeType ? { data: imageBase64, mimeType } : null
+    const apiResult = await callGeminiAPI(prompt, system, inlineImage)
+    if (apiResult) return apiResult
+
+    // Smart Local Fallback in Simple English with Examples
+    const plain = cleanText
+      .replace(/\$\$[\s\S]*?\$\$/g, ' [formula] ')
+      .replace(/\\\([\s\S]*?\\\)/g, ' [symbol] ')
+      .replace(/[#>*_`]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+
+    if (fileType === 'image' && !plain) {
+      return `### 🖼️ Simple Guide for Your Photo: **${title}**
+
+- **What was uploaded:** You added a study image/photo (\`${title}\`).
+- **How to get the best breakdown:** Add a 1-line note or key text from the photo in the caption box on the left (for example: *"Diagram of photosynthesis"* or *"Quadratic formula problem"*), then click **Explain with AI** again.
+
+#### Simple Study Examples:
+1. **Example 1 (Diagram Photo):** If your photo shows a cycle or labeled diagram, cover the labels with your hand and try naming each part out loud from memory.
+2. **Example 2 (Math / Problem Photo):** Copy the main equation or problem statement into the caption box so StudyClub can walk you through each step in simple English.
+
+> 💡 **Tip:** Connect a \`VITE_GEMINI_API_KEY\` in your environment to enable direct AI vision reading of handwritten notes and textbook photos!`
+    }
+
+    const sentences = plain
+      .split(/(?<=[.!?])\s+/)
+      .map(s => s.trim())
+      .filter(s => s.length > 20)
+
+    const overview = sentences.slice(0, 2).join(' ') || `This material covers **${title}** and breaks down its core ideas and practical uses.`
+    const keyPoints = sentences.slice(0, 4)
+    const lower = `${title} ${plain}`.toLowerCase()
+
+    let examples = [
+      `**Everyday Example:** Think of **${title}** like learning to ride a bicycle — first you understand the basic balance (core rule), then you practice small turns (worked problems) until it becomes automatic.`,
+      `**Exam Example:** When a question asks about **${title}**, start by writing down what is given, state the main rule in one simple line, and then plug in the values step by step.`
+    ]
+
+    if (/(quantum|tunnel|wave|schr|physics|force|energy)/.test(lower)) {
+      examples = [
+        `**Everyday Example (Quantum Tunneling):** Imagine throwing a ball at a hill. Normally, if the ball doesn't have enough energy to reach the top, it rolls back. In the tiny quantum world, particles act like waves and have a small chance of slipping right through the barrier anyway!`,
+        `**Real-World Tech Example:** Your phone's **flash memory (USB / SSD)** and **Scanning Tunneling Microscopes** actually use this exact tunneling effect to move electrons across tiny barriers.`
+      ]
+    } else if (/(bio|cell|dna|enzyme|photo|mitosis|genetics|mcat)/.test(lower)) {
+      examples = [
+        `**Everyday Example (Enzymes / Cells):** Think of an **enzyme** like a matching key for a lock — it speeds up a reaction without getting used up itself, just like a key can open the same door again and again.`,
+        `**Real-Life Example:** When you eat bread, the enzyme **amylase** in your saliva immediately starts breaking starch into simple sugars in seconds.`
+      ]
+    } else if (/(ai|neural|transformer|attention|machine|algorithm|code|python|data)/.test(lower)) {
+      examples = [
+        `**Everyday Example (Self-Attention):** When you read the sentence *"The trophy didn't fit in the suitcase because **it** was too big"*, your brain links **"it"** to **"trophy"** — that is exactly what Self-Attention does!`,
+        `**Real-World Example:** Chatbots, language translators, and smart search tools use these patterns to understand context instead of reading words one by one.`
+      ]
+    } else if (/(chem|acid|reaction|mole|bond|organic)/.test(lower)) {
+      examples = [
+        `**Everyday Example:** A **chemical reaction** is like baking a cake — flour, eggs, and sugar (reactants) combine under heat to form something completely new (product).`,
+        `**Lab Example:** Adding vinegar (acid) to baking soda (base) quickly releases carbon dioxide gas bubbles — showing how reactants rearrange into new products.`
+      ]
+    } else if (/(math|calc|derivative|integral|matrix|algebra|prob)/.test(lower)) {
+      examples = [
+        `**Everyday Example (Derivatives):** Your car's **speedometer** shows a derivative — it tells you how fast your position is changing *right at this instant*.`,
+        `**Everyday Example (Integrals):** Adding up all those tiny distance steps over a 2-hour trip gives you the **total distance traveled** — that's what an integral does!`
+      ]
+    }
+
+    const lines = [
+      `### 📖 Simple English Explanation: **${title}**`,
+      '',
+      `#### 1. What This Means (In Simple Words)`,
+      overview,
+      '',
+      `#### 2. Key Points from Your Material`,
+      ...(keyPoints.length > 0
+        ? keyPoints.map(pt => `- ${pt}`)
+        : [`- Focus on the main definition, how the parts connect, and when to apply the rule.`]),
+      '',
+      `#### 3. Simple Real-Life Examples`,
+      ...examples.map((ex, i) => `${i + 1}. ${ex}`),
+      '',
+      `#### 4. Quick Self-Check`,
+      `- Can you explain **${title}** in 2 simple sentences without looking at the page?`,
+      `- Which example above best helps you remember the main idea?`
+    ]
+
     return lines.join('\n')
   }
 }

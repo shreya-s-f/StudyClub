@@ -11,11 +11,15 @@ import {
   Zap,
   ArrowRight,
   BookOpen,
+  Upload,
+  Image as ImageIcon,
+  X,
   HelpCircle as QuestionIcon
 } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import { aiService } from '../services/aiService'
 import { db } from '../services/db'
+import { readUploadedStudyFile } from '../utils/docExtractor'
 import toast from 'react-hot-toast'
 
 const SAMPLE_STUDY_DOCUMENTS = [
@@ -95,6 +99,10 @@ Try asking me:
 
   // Tab 5: Document Reader State
   const [selectedDoc, setSelectedDoc] = useState(SAMPLE_STUDY_DOCUMENTS[0])
+  const [docMode, setDocMode] = useState('sample') // 'sample' | 'upload' | 'paste'
+  const [uploadedDoc, setUploadedDoc] = useState(null) // { title, fileType, content, previewUrl, imageBase64, mimeType }
+  const [customDocTitle, setCustomDocTitle] = useState('')
+  const [customDocText, setCustomDocText] = useState('')
   const [docAiAnswer, setDocAiAnswer] = useState('')
   const [docAiLoading, setDocAiLoading] = useState(false)
 
@@ -183,17 +191,62 @@ Try asking me:
     }
   }
 
-  // Document Reader AI Question
+  // Document Reader File Upload & AI Analysis
+  const handleDocFileUpload = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      const parsed = await readUploadedStudyFile(file)
+      setUploadedDoc(parsed)
+      setDocMode('upload')
+      setDocAiAnswer('')
+      if (parsed.emptyNotice) {
+        toast(parsed.emptyNotice)
+      } else {
+        toast.success(`Loaded "${parsed.title}"! Click "Explain in Simple English" to analyze.`)
+      }
+    } catch {
+      toast.error('Could not read the selected file.')
+    }
+  }
+
   const handleAskAboutDoc = async () => {
-    if (!selectedDoc) return
+    const activeTitle = docMode === 'upload'
+      ? (uploadedDoc?.title || 'Uploaded File')
+      : docMode === 'paste'
+        ? (customDocTitle.trim() || 'Pasted Study Notes')
+        : (selectedDoc?.title || 'Study Document')
+
+    const activeContent = docMode === 'upload'
+      ? (uploadedDoc?.content || '')
+      : docMode === 'paste'
+        ? customDocText
+        : (selectedDoc?.content || '')
+
+    const imageBase64 = docMode === 'upload' ? uploadedDoc?.imageBase64 : null
+    const mimeType = docMode === 'upload' ? uploadedDoc?.mimeType : null
+    const fileType = docMode === 'upload' ? (uploadedDoc?.fileType || 'text') : 'text'
+
+    if (!activeContent.trim() && !imageBase64) {
+      toast.error('Please upload a PDF, Doc, Photo, or paste some text first!')
+      return
+    }
+
     setDocAiLoading(true)
     try {
-      const ans = await aiService.askAITutor(`Explain the main equations and takeaways of this document: "${selectedDoc.title}"`, selectedDoc.content)
+      const ans = await aiService.analyzeStudyDocument({
+        title: activeTitle,
+        content: activeContent,
+        imageBase64,
+        mimeType,
+        fileType
+      })
       setDocAiAnswer(ans)
       db.recordAiUsage()
-      toast.success('AI explained the document!')
-    } catch (err) {
-      toast.error('Failed to process document query')
+      toast.success('Simple English explanation ready!')
+    } catch {
+      toast.error('Failed to analyze document')
     } finally {
       setDocAiLoading(false)
     }
@@ -542,28 +595,132 @@ Try asking me:
       {/* ── TAB 5: SMART DOCUMENT READER ── */}
       {activeTab === 'reader' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem' }}>
-          <div className="card" style={{ padding: '1.5rem', height: 520, display: 'flex', flexDirection: 'column' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 700 }}>Study PDF & Document Reader</h3>
+          <div className="card" style={{ padding: '1.5rem', minHeight: 540, display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+              <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0 }}>Study Doc, PDF, Photo & Text Reader</h3>
               <button type="button" onClick={handleAskAboutDoc} disabled={docAiLoading} className="btn btn-primary" style={{ fontSize: '0.8rem' }}>
-                <Sparkles size={14} /> Explain PDF with AI
+                <Sparkles size={14} /> {docAiLoading ? 'Analyzing...' : 'Explain in Simple English'}
               </button>
             </div>
 
-            <div className="ai-markdown" style={{ flex: 1, overflowY: 'auto', padding: '1.15rem 1.35rem', background: 'var(--bg-primary)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', fontSize: '0.9rem', lineHeight: 1.6 }}>
-              <ReactMarkdown>{selectedDoc?.content}</ReactMarkdown>
+            {/* Source Controls: Upload File / Paste Text / Sample */}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <label className="btn btn-secondary" style={{ fontSize: '0.78rem', padding: '7px 12px', cursor: 'pointer' }}>
+                <Upload size={14} /> Upload PDF / Doc / Photo
+                <input
+                  type="file"
+                  accept=".pdf,.doc,.docx,.txt,.md,.csv,.json,image/*"
+                  onChange={handleDocFileUpload}
+                  style={{ display: 'none' }}
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setDocMode('paste')
+                  setDocAiAnswer('')
+                }}
+                className={`btn ${docMode === 'paste' ? 'btn-primary' : 'btn-secondary'}`}
+                style={{ fontSize: '0.78rem', padding: '7px 12px' }}
+              >
+                <FileText size={14} /> Paste / Type Text
+              </button>
+              {docMode !== 'sample' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDocMode('sample')
+                    setUploadedDoc(null)
+                    setDocAiAnswer('')
+                  }}
+                  className="btn btn-ghost"
+                  style={{ fontSize: '0.76rem', padding: '6px 10px' }}
+                >
+                  Use Sample
+                </button>
+              )}
             </div>
+
+            {/* Input / Preview Area */}
+            {docMode === 'upload' && uploadedDoc && (
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 10, overflowY: 'auto' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', background: 'var(--accent-soft)', borderRadius: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.82rem', fontWeight: 700, color: 'var(--accent)' }}>
+                    {uploadedDoc.fileType === 'image' ? <ImageIcon size={15} /> : <FileText size={15} />}
+                    <span>{uploadedDoc.title}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUploadedDoc(null)
+                      setDocMode('paste')
+                    }}
+                    style={{ color: 'var(--text-muted)' }}
+                    title="Remove file"
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
+
+                {uploadedDoc.fileType === 'image' && uploadedDoc.previewUrl && (
+                  <div style={{ textAlign: 'center', background: 'var(--bg-primary)', borderRadius: 12, border: '1px solid var(--border)', padding: 10 }}>
+                    <img
+                      src={uploadedDoc.previewUrl}
+                      alt={uploadedDoc.title}
+                      style={{ maxHeight: 220, maxWidth: '100%', borderRadius: 8, objectFit: 'contain' }}
+                    />
+                  </div>
+                )}
+
+                <textarea
+                  className="input"
+                  rows={uploadedDoc.fileType === 'image' ? 4 : 12}
+                  value={uploadedDoc.content}
+                  onChange={(e) => setUploadedDoc(prev => ({ ...prev, content: e.target.value }))}
+                  placeholder={
+                    uploadedDoc.fileType === 'image'
+                      ? 'Optional: Add a short note or question about this photo (e.g. "Explain this diagram")...'
+                      : 'Extracted text appears here. You can also edit or add notes before analyzing...'
+                  }
+                  style={{ flex: 1, resize: 'vertical', lineHeight: 1.6, fontSize: '0.86rem' }}
+                />
+              </div>
+            )}
+
+            {docMode === 'paste' && (
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <input
+                  className="input"
+                  placeholder="Topic or document title (optional, e.g. Photosynthesis Notes)"
+                  value={customDocTitle}
+                  onChange={(e) => setCustomDocTitle(e.target.value)}
+                />
+                <textarea
+                  className="input"
+                  style={{ flex: 1, minHeight: 280, resize: 'vertical', lineHeight: 1.6, fontSize: '0.88rem' }}
+                  placeholder="Paste any paragraph, lecture notes, PDF text, or study question here..."
+                  value={customDocText}
+                  onChange={(e) => setCustomDocText(e.target.value)}
+                />
+              </div>
+            )}
+
+            {docMode === 'sample' && (
+              <div className="ai-markdown" style={{ flex: 1, overflowY: 'auto', padding: '1.15rem 1.35rem', background: 'var(--bg-primary)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', fontSize: '0.9rem', lineHeight: 1.6 }}>
+                <ReactMarkdown>{selectedDoc?.content}</ReactMarkdown>
+              </div>
+            )}
           </div>
 
-          <div className="card" style={{ padding: '1.5rem', height: 520, overflowY: 'auto' }}>
-            <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '1rem' }}>AI Document Analysis</h3>
+          <div className="card" style={{ padding: '1.5rem', minHeight: 540, maxHeight: 620, overflowY: 'auto' }}>
+            <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '1rem' }}>Simple English Analysis & Examples</h3>
             {docAiAnswer ? (
               <div className="ai-markdown" style={{ fontSize: '0.9rem', lineHeight: 1.65 }}>
                 <ReactMarkdown>{docAiAnswer}</ReactMarkdown>
               </div>
             ) : (
-              <div style={{ color: 'var(--text-muted)', fontSize: '0.875rem', fontStyle: 'italic', textAlign: 'center', marginTop: 140 }}>
-                Click "Explain PDF with AI" to generate an intelligent analysis of the document equations and concepts.
+              <div style={{ color: 'var(--text-muted)', fontSize: '0.875rem', textAlign: 'center', marginTop: 140, lineHeight: 1.6 }}>
+                Upload a <strong>PDF, Word Doc, Photo</strong>, or <strong>paste text</strong> on the left, then click <strong>"Explain in Simple English"</strong> to get a clear breakdown with real-life examples.
               </div>
             )}
           </div>
