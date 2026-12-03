@@ -163,9 +163,10 @@ export default function ProfilePage() {
     }
   }
 
-  const xp = user?.xp || 3650
-  const level = user?.level || 5
-  const xpProgress = Math.min(100, Math.round((xp / 5000) * 100))
+  const xp = Number(user?.xp ?? 0)
+  const level = Number(user?.level ?? 1)
+  const xpInLevel = xp % 500
+  const xpProgress = Math.min(100, Math.round((xpInLevel / 500) * 100))
   const activeBanner = BANNER_THEMES.find((b) => b.id === bannerTheme) || BANNER_THEMES[0]
   const activeFrame = FRAME_COLORS.find((f) => f.id === frameColor) || FRAME_COLORS[1]
 
@@ -267,7 +268,7 @@ export default function ProfilePage() {
           <div style={{ height: 6, background: 'var(--bg-secondary)', borderRadius: 99, overflow: 'hidden', marginTop: 8 }}>
             <div style={{ width: `${xpProgress}%`, height: '100%', background: 'var(--gradient-brand)' }} />
           </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 6 }}>{xp} / 5000 XP</div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 6 }}>{xpInLevel} / 500 XP • Total {xp} XP</div>
         </div>
 
         <div className="card card-hover" style={{ padding: '1.25rem' }}>
@@ -275,7 +276,7 @@ export default function ProfilePage() {
             <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Total Study Hours</span>
             <Clock size={18} color="var(--accent-2)" />
           </div>
-          <div style={{ fontSize: '1.65rem', fontWeight: 800 }}>{user?.totalHours || 36.5}h</div>
+          <div style={{ fontSize: '1.65rem', fontWeight: 800 }}>{Number(user?.totalHours ?? 0)}h</div>
           <div style={{ fontSize: '0.75rem', color: 'var(--accent-2)', marginTop: 6 }}>Goal: {weeklyGoalHours}h / week</div>
         </div>
 
@@ -284,7 +285,7 @@ export default function ProfilePage() {
             <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Pomodoros Done</span>
             <CheckCircle2 size={18} color="var(--accent-3)" />
           </div>
-          <div style={{ fontSize: '1.65rem', fontWeight: 800 }}>{user?.pomodoros || 88}</div>
+          <div style={{ fontSize: '1.65rem', fontWeight: 800 }}>{Number(user?.pomodoros ?? 0)}</div>
           <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 6 }}>Deep focus sessions</div>
         </div>
 
