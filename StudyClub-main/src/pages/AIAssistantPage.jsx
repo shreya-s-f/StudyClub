@@ -119,6 +119,7 @@ Try asking me:
     try {
       const response = await aiService.askAITutor(userMsg)
       setChatMessages(prev => [...prev, { role: 'assistant', content: response }])
+      db.recordAiUsage()
     } catch (err) {
       toast.error('AI Tutor error, please try again')
     } finally {
@@ -137,6 +138,7 @@ Try asking me:
       setFcCurrentIndex(0)
       setFcFlipped(false)
       await db.createFlashcardDeck({ topic: fcTopic, cards })
+      db.recordAiUsage()
       toast.success(`Generated ${cards.length} flashcards for "${fcTopic}"!`)
     } catch (err) {
       toast.error('Failed to generate flashcards')
@@ -155,6 +157,7 @@ Try asking me:
     try {
       const q = await aiService.generateQuiz(quizTopic)
       setQuizQuestions(q)
+      db.recordAiUsage()
       toast.success(`Generated 5-question Quiz on "${quizTopic}"!`)
     } catch (err) {
       toast.error('Failed to generate quiz')
@@ -171,6 +174,7 @@ Try asking me:
     try {
       const result = await aiService.summarizeNote(summaryInput)
       setSummaryOutput(result)
+      db.recordAiUsage()
       toast.success('Summary generated!')
     } catch (err) {
       toast.error('Failed to summarize text')
@@ -186,6 +190,7 @@ Try asking me:
     try {
       const ans = await aiService.askAITutor(`Explain the main equations and takeaways of this document: "${selectedDoc.title}"`, selectedDoc.content)
       setDocAiAnswer(ans)
+      db.recordAiUsage()
       toast.success('AI explained the document!')
     } catch (err) {
       toast.error('Failed to process document query')
@@ -201,6 +206,7 @@ Try asking me:
     try {
       const plan = await aiService.generateStudyPlan(planSubject, planDays)
       setPlanOutput(plan)
+      db.recordAiUsage()
       toast.success('Personalized study plan generated!')
     } catch {
       toast.error('Failed to generate study plan')

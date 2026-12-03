@@ -178,48 +178,62 @@ export default function ProjectGuidePage() {
 
       {/* Tab 1: All Features */}
       {activeTab === 'features' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem' }}>
+        <div className="guide-features-grid">
           {filteredModules.length === 0 ? (
-            <div className="card" style={{ padding: '1.5rem', color: 'var(--text-muted)' }}>
+            <div className="card" style={{ padding: '1.5rem', color: 'var(--text-muted)', gridColumn: '1 / -1' }}>
               No features matched "{searchQuery}".
             </div>
           ) : (
             filteredModules.map((m) => (
-              <div key={m.id} className="card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div
+                key={m.id}
+                className="card"
+                style={{
+                  padding: '1.35rem 1.4rem',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 12,
+                  height: '100%'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
                     <span
                       style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 10,
+                        width: 30,
+                        height: 30,
+                        borderRadius: 9,
                         background: 'var(--accent-soft)',
                         color: 'var(--accent)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         fontWeight: 800,
-                        fontSize: '0.85rem',
+                        fontSize: '0.82rem',
                         flexShrink: 0
                       }}
                     >
                       {m.number}
                     </span>
-                    <h3 style={{ fontSize: '1.05rem', fontWeight: 800, margin: 0 }}>{m.name}</h3>
+                    <h3 style={{ fontSize: '1rem', fontWeight: 800, margin: 0, lineHeight: 1.25 }}>{m.name}</h3>
                   </div>
 
                   {!isStandalone && (
-                    <Link to={m.tryItLink} className="btn btn-secondary" style={{ fontSize: '0.75rem', padding: '5px 10px' }}>
-                      {m.tryItLabel} <ExternalLink size={12} />
+                    <Link
+                      to={m.tryItLink}
+                      className="btn btn-secondary"
+                      style={{ fontSize: '0.72rem', padding: '5px 9px', flexShrink: 0 }}
+                    >
+                      {m.tryItLabel} <ExternalLink size={11} />
                     </Link>
                   )}
                 </div>
 
-                <p style={{ fontSize: '0.86rem', color: 'var(--text-primary)', margin: 0, lineHeight: 1.5 }}>
+                <p style={{ fontSize: '0.84rem', color: 'var(--text-primary)', margin: 0, lineHeight: 1.55, textAlign: 'justify' }}>
                   {m.shortSummary}
                 </p>
 
-                <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 4, fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                <ul style={{ margin: 'auto 0 0', paddingLeft: '1.2rem', display: 'grid', gap: 5, fontSize: '0.8rem', color: 'var(--text-secondary)', textAlign: 'left' }}>
                   {m.features.map((f, idx) => (
                     <li key={idx} style={{ lineHeight: 1.45 }}>{f}</li>
                   ))}

@@ -4,6 +4,7 @@ import { db } from '../config/db.js'
 import { sanitizeUser } from '../utils/sanitize.js'
 import { signToken } from '../middleware/auth.js'
 import { recordAuditLog } from '../services/auditService.js'
+import { recordDailyActivity } from '../services/activityService.js'
 
 export function hasRegisteredUsers(req, res) {
   const row = db.prepare('SELECT COUNT(*) AS cnt FROM users').get()
@@ -116,6 +117,7 @@ export function signup(req, res) {
     now
   )
 
+  recordDailyActivity(id)
   const createdRow = db.prepare('SELECT * FROM users WHERE id = ?').get(id)
   const cleanUser = sanitizeUser(createdRow)
   const token = signToken(cleanUser)
@@ -197,6 +199,7 @@ export function login(req, res) {
 
   const now = new Date().toISOString()
   db.prepare('UPDATE users SET last_login_at = ?, updated_at = ? WHERE id = ?').run(now, now, found.id)
+  recordDailyActivity(found.id)
 
   const updatedRow = db.prepare('SELECT * FROM users WHERE id = ?').get(found.id)
   const cleanUser = sanitizeUser(updatedRow)

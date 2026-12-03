@@ -16,7 +16,9 @@ import {
   getLeaderboard,
   getWeeklyStudyHours,
   logStudyHours,
-  recordPomodoroSession
+  recordPomodoroSession,
+  recordAiActivity,
+  getAchievements
 } from '../controllers/platformController.js'
 
 const router = Router()
@@ -43,5 +45,7 @@ router.get('/leaderboard', getLeaderboard)
 router.get('/study-hours/weekly', getWeeklyStudyHours)
 router.post('/study-hours', logStudyHours)
 router.post('/pomodoro', recordPomodoroSession)
+router.post('/activity/ai', recordAiActivity)
+router.get('/achievements', getAchievements)
 
 export default router

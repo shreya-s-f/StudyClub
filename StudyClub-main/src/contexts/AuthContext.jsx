@@ -103,6 +103,29 @@ export function AuthProvider({ children }) {
     return () => clearInterval(interval)
   }, [user, refreshAnnouncements])
 
+  const refreshUser = useCallback(async () => {
+    if (!getAuthToken()) return null
+    try {
+      const data = await apiRequest('/api/auth/me')
+      if (data.user) {
+        setUser(data.user)
+        safeStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(data.user))
+        return data.user
+      }
+    } catch {
+      // ignore transient refresh failure
+    }
+    return null
+  }, [])
+
+  useEffect(() => {
+    const onStudyUpdated = () => {
+      refreshUser()
+    }
+    window.addEventListener('studyclub:study-updated', onStudyUpdated)
+    return () => window.removeEventListener('studyclub:study-updated', onStudyUpdated)
+  }, [refreshUser])
+
   const hasRegisteredUsers = async () => {
     try {
       const data = await apiRequest('/api/auth/has-users')

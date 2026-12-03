@@ -561,6 +561,26 @@ export const db = {
     return { days: updated, totalHours, peakDay }
   },
 
+  async getAchievements() {
+    if (getAuthToken()) {
+      return await apiRequest('/api/achievements')
+    }
+    return null
+  },
+
+  async recordAiUsage() {
+    if (getAuthToken()) {
+      try {
+        const res = await apiRequest('/api/activity/ai', { method: 'POST', body: {} })
+        window.dispatchEvent(new CustomEvent('studyclub:study-updated'))
+        return res
+      } catch {
+        return null
+      }
+    }
+    return null
+  },
+
   async recordPomodoroSession(durationMinutes = 25) {
     if (getAuthToken()) {
       await apiRequest('/api/pomodoro', {

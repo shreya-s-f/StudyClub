@@ -286,3 +286,20 @@ input,textarea,select { font-family: var(--font-body); outline: none; }
   border-radius: 0 10px 10px 0;
   text-align: left;
 }
+
+.guide-features-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.15rem;
+  align-items: stretch;
+}
+@media (max-width: 1120px) {
+  .guide-features-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .guide-features-grid {
+    grid-template-columns: 1fr;
+  }
+}

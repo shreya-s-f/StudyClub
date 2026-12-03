@@ -132,6 +132,7 @@ export default function DashboardPage() {
     try {
       const updated = await db.logStudyHours({ day: logDay, hours: hrs, userId: user?.id })
       if (updated?.days) setWeeklyStudy(updated)
+      window.dispatchEvent(new CustomEvent('studyclub:study-updated'))
       setShowLogHours(false)
       toast.success(`Logged +${hrs}h for ${logDay}!`)
     } catch (err) {
@@ -144,6 +145,9 @@ export default function DashboardPage() {
   const handleToggleTask = async (id, currentCompleted) => {
     await db.updateTask(id, { is_completed: !currentCompleted, status: !currentCompleted ? 'completed' : 'todo' })
     setTasks(prev => prev.map(t => t.id === id ? { ...t, is_completed: !currentCompleted, status: !currentCompleted ? 'completed' : 'todo' } : t))
+    if (!currentCompleted) {
+      window.dispatchEvent(new CustomEvent('studyclub:study-updated'))
+    }
     toast.success(!currentCompleted ? 'Task completed! Great job 🎉' : 'Task restored to list')
   }
 
@@ -162,6 +166,16 @@ export default function DashboardPage() {
   }
 
   const pendingTasks = tasks.filter(t => !t.is_completed)
+  const todayKey = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date().getDay()]
+  const todayHours = Number((weeklyStudy.days.find(d => d.day === todayKey)?.hours ?? 0).toFixed(2))
+  const dailyGoalTarget = 3.0
+  const dailyGoalPct = Math.min(100, Math.round((todayHours / dailyGoalTarget) * 100))
+  const currentXp = Number(user?.xp ?? 0)
+  const currentLevel = Number(user?.level ?? 1)
+  const xpInLevel = currentXp % 500
+  const xpPct = Math.min(100, Math.round((xpInLevel / 500) * 100))
+  const totalFocusHours = Number(user?.totalHours ?? weeklyStudy.totalHours ?? 0)
+  const completedPomodoros = Number(user?.pomodoros ?? 0)
 
   return (
     <div style={{ display: 'grid', gap: '1.75rem' }}>
@@ -213,9 +227,9 @@ export default function DashboardPage() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1.5rem' }}>
           <div style={{ flex: 1, minWidth: 280 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
-              <span className="badge badge-pink"><Flame size={14} /> {user?.streak || 7} DAY STREAK</span>
-              <span className="badge badge-blue">LVL {user?.level || 5} SCHOLAR</span>
-              <span className="badge badge-purple">🎯 Daily Goal: 78%</span>
+              <span className="badge badge-pink"><Flame size={14} /> {Number(user?.streak ?? 1)} DAY STREAK</span>
+              <span className="badge badge-blue">LVL {currentLevel} SCHOLAR</span>
+              <span className="badge badge-purple">🎯 Daily Goal: {dailyGoalPct}%</span>
             </div>
             <h1 style={{ fontSize: '2.25rem', fontWeight: 800, marginBottom: 12, letterSpacing: '-0.03em' }}>
               {timePeriod.greeting}, <span className="gradient-text">{user?.name || 'Student'}</span>! {timePeriod.emoji}
@@ -256,7 +270,7 @@ export default function DashboardPage() {
                   strokeWidth="5"
                   strokeLinecap="round"
                   strokeDasharray="138.2"
-                  strokeDashoffset={138.2 * (1 - 0.78)}
+                  strokeDashoffset={138.2 * (1 - dailyGoalPct / 100)}
                   transform="rotate(-90 27 27)"
                 />
                 <defs>
@@ -265,25 +279,25 @@ export default function DashboardPage() {
                     <stop offset="100%" stopColor="#0EA5E9" />
                   </linearGradient>
                 </defs>
-                <text x="27" y="31" textAnchor="middle" fontSize="11" fontWeight="800" fill="var(--text-primary)">78%</text>
+                <text x="27" y="31" textAnchor="middle" fontSize="11" fontWeight="800" fill="var(--text-primary)">{dailyGoalPct}%</text>
               </svg>
               <div>
                 <div style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--text-primary)' }}>Daily Focus Goal</div>
-                <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>2.5h / 3.2h today</div>
+                <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>{todayHours}h / {dailyGoalTarget}h today</div>
               </div>
             </div>
 
             {/* Level & XP Progress Card */}
             <div style={{ background: 'var(--bg-card-solid)', padding: '1rem 1.25rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', minWidth: 230 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8125rem', fontWeight: 700, marginBottom: 6 }}>
-                <span>Progress to Lvl {(user?.level || 5) + 1}</span>
-                <span style={{ color: 'var(--accent)' }}>{user?.xp || 3650} / 5000 XP</span>
+                <span>Progress to Lvl {currentLevel + 1}</span>
+                <span style={{ color: 'var(--accent)' }}>{xpInLevel} / 500 XP</span>
               </div>
               <div style={{ height: 8, background: 'var(--bg-secondary)', borderRadius: 99, overflow: 'hidden' }}>
-                <div style={{ width: `${((user?.xp || 3650) / 5000) * 100}%`, height: '100%', background: 'var(--gradient-brand)', borderRadius: 99 }} />
+                <div style={{ width: `${xpPct}%`, height: '100%', background: 'var(--gradient-brand)', borderRadius: 99 }} />
               </div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 6, display: 'flex', alignItems: 'center', gap: 4 }}>
-                <Award size={13} color="var(--accent-2)" /> Complete 1 more Pomodoro to gain +50 XP
+                <Award size={13} color="var(--accent-2)" /> Total {currentXp} XP • +25 XP per Pomodoro
               </div>
             </div>
           </div>
@@ -297,8 +311,8 @@ export default function DashboardPage() {
             <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Focus Hours</span>
             <div style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--accent-soft)', color: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Clock size={18} /></div>
           </div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 800 }}>{user?.totalHours || 36.5}h</div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--accent-2)', marginTop: 4 }}>+2.5h tracked today</div>
+          <div style={{ fontSize: '1.75rem', fontWeight: 800 }}>{totalFocusHours}h</div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--accent-2)', marginTop: 4 }}>+{todayHours}h tracked today</div>
         </div>
 
         <div className="card card-hover" style={{ padding: '1.25rem' }}>
@@ -306,7 +320,7 @@ export default function DashboardPage() {
             <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Pomodoros</span>
             <div style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--accent-2-soft)', color: 'var(--accent-2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><CheckCircle2 size={18} /></div>
           </div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 800 }}>{user?.pomodoros || 88}</div>
+          <div style={{ fontSize: '1.75rem', fontWeight: 800 }}>{completedPomodoros}</div>
           <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 4 }}>Completed focus cycles</div>
         </div>
 

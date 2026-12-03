@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import { db } from '../config/db.js'
+import { recordDailyActivity, getUserAchievementsPayload } from '../services/activityService.js'
 
 export function getActiveAnnouncementsForUser(req, res) {
   const userRole = req.user?.role || 'student'
@@ -182,6 +183,11 @@ export function updateTask(req, res) {
     existing.id
   )
 
+  if (!existing.is_completed && nextCompleted === 1) {
+    db.prepare('UPDATE users SET xp = xp + 15, updated_at = ? WHERE id = ?').run(new Date().toISOString(), req.user.id)
+    recordDailyActivity(req.user.id, { tasksCompleted: 1 })
+  }
+
   const updated = db.prepare('SELECT * FROM tasks WHERE id = ?').get(existing.id)
   res.json({ task: { ...updated, is_completed: Boolean(updated.is_completed) } })
 }
@@ -324,6 +330,8 @@ export function logStudyHours(req, res) {
     WHERE id = ?
   `).run(Number(addedHours.toFixed(2)), Math.round(addedHours * 20), now, req.user.id)
 
+  recordDailyActivity(req.user.id, { studyMinutes: Math.round(addedHours * 60) })
+
   res.json({ ok: true, ...buildWeeklyPayload(req.user.id) })
 }
 
@@ -342,6 +350,18 @@ export function recordPomodoroSession(req, res) {
   `).run(addedHours, now, req.user.id)
 
   addStudyHoursForDay(req.user.id, getTodayDayKey(), addedHours)
+  recordDailyActivity(req.user.id, { studyMinutes: durationMinutes, pomodoros: 1 })
 
   res.json({ ok: true, addedHours, ...buildWeeklyPayload(req.user.id) })
+}
+
+export function recordAiActivity(req, res) {
+  const now = new Date().toISOString()
+  db.prepare('UPDATE users SET xp = xp + 10, updated_at = ? WHERE id = ?').run(now, req.user.id)
+  recordDailyActivity(req.user.id, { aiUses: 1 })
+  res.json({ ok: true, ...getUserAchievementsPayload(req.user.id) })
+}
+
+export function getAchievements(req, res) {
+  res.json(getUserAchievementsPayload(req.user.id))
 }

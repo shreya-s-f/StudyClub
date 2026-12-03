@@ -210,10 +210,53 @@ export function initDatabase() {
     );
 
     CREATE INDEX IF NOT EXISTS idx_study_sessions_user ON study_sessions(user_id);
+
+    CREATE TABLE IF NOT EXISTS daily_activity (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      activity_date TEXT NOT NULL,
+      study_minutes INTEGER NOT NULL DEFAULT 0,
+      pomodoros INTEGER NOT NULL DEFAULT 0,
+      tasks_completed INTEGER NOT NULL DEFAULT 0,
+      ai_uses INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL,
+      UNIQUE(user_id, activity_date)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_daily_activity_user_date ON daily_activity(user_id, activity_date);
   `)
 
   seedInitialData()
   seedStudySessionsIfMissing()
+  seedDailyActivityIfMissing()
+}
+
+function seedDailyActivityIfMissing() {
+  const existing = db.prepare('SELECT COUNT(*) AS cnt FROM daily_activity').get().cnt
+  if (existing > 0) return
+
+  const now = new Date()
+  const dateStr = (daysAgo) => new Date(now.getTime() - daysAgo * 86400000).toISOString().slice(0, 10)
+  const insert = db.prepare(`
+    INSERT OR IGNORE INTO daily_activity (
+      id, user_id, activity_date, study_minutes, pomodoros, tasks_completed, ai_uses, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `)
+
+  const presets = [
+    { userId: 'usr-student-1', days: 7, mins: 90, poms: 3, tasks: 2, ai: 2 },
+    { userId: 'usr-student-2', days: 5, mins: 75, poms: 2, tasks: 1, ai: 2 },
+    { userId: 'usr-student-3', days: 3, mins: 60, poms: 2, tasks: 1, ai: 1 }
+  ]
+
+  for (const p of presets) {
+    const userExists = db.prepare('SELECT id FROM users WHERE id = ?').get(p.userId)
+    if (!userExists) continue
+    for (let d = 0; d < p.days; d++) {
+      const dt = dateStr(d)
+      insert.run(`da-${p.userId}-${dt}`, p.userId, dt, p.mins, p.poms, p.tasks, p.ai, now.toISOString())
+    }
+  }
 }
 
 function seedStudySessionsIfMissing() {

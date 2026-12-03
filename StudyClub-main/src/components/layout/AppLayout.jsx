@@ -497,7 +497,7 @@ export default function AppLayout() {
               fontSize: '0.875rem'
             }}>
               <Flame size={16} />
-              {user?.streak || 1} Days
+              {(user?.streak ?? 1)} {(user?.streak ?? 1) === 1 ? 'Day' : 'Days'}
             </div>
 
             {/* Notifications Dropdown */}
