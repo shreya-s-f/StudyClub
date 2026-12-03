@@ -18,7 +18,12 @@ import {
   logStudyHours,
   recordPomodoroSession,
   recordAiActivity,
-  getAchievements
+  getAchievements,
+  getClubWorkspace,
+  postClubMessage,
+  saveClubScratchpad,
+  addClubResource,
+  deleteClubResource
 } from '../controllers/platformController.js'
 
 const router = Router()
@@ -31,6 +36,11 @@ router.get('/study-clubs', listStudyClubs)
 router.post('/study-clubs', createStudyClub)
 router.post('/study-clubs/join', joinStudyClubByCode)
 router.delete('/study-clubs/:id', deleteOwnStudyClub)
+router.get('/study-clubs/:id/workspace', getClubWorkspace)
+router.post('/study-clubs/:id/messages', postClubMessage)
+router.put('/study-clubs/:id/scratchpad', saveClubScratchpad)
+router.post('/study-clubs/:id/resources', addClubResource)
+router.delete('/study-clubs/:id/resources/:resourceId', deleteClubResource)
 
 router.get('/tasks', listTasks)
 router.post('/tasks', createTask)

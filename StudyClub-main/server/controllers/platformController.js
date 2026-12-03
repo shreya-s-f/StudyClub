@@ -365,3 +365,120 @@ export function recordAiActivity(req, res) {
 export function getAchievements(req, res) {
   res.json(getUserAchievementsPayload(req.user.id))
 }
+
+export function getClubWorkspace(req, res) {
+  const clubId = req.params.id
+  const club = db.prepare('SELECT id, name FROM study_clubs WHERE id = ?').get(clubId)
+  if (!club) return res.status(404).json({ error: 'Study club not found.' })
+
+  const members = db.prepare(`
+    SELECT u.id, u.name, u.username, u.avatar, u.total_hours, u.pomodoros, u.streak, u.level, cm.role AS club_role
+    FROM club_members cm
+    JOIN users u ON u.id = cm.user_id
+    WHERE cm.club_id = ?
+    ORDER BY u.total_hours DESC, u.pomodoros DESC
+  `).all(clubId)
+
+  const messages = db.prepare(`
+    SELECT id, club_id, user_id, sender_name, sender_avatar, text, created_at
+    FROM club_messages
+    WHERE club_id = ?
+    ORDER BY created_at ASC
+    LIMIT 100
+  `).all(clubId)
+
+  const padRow = db.prepare('SELECT content, updated_by, updated_at FROM club_scratchpads WHERE club_id = ?').get(clubId)
+  const resources = db.prepare(`
+    SELECT id, club_id, user_id, title, tag, added_by, created_at
+    FROM club_resources
+    WHERE club_id = ?
+    ORDER BY created_at DESC
+  `).all(clubId)
+
+  const leaderboard = members.map((m, idx) => ({
+    rank: idx + 1,
+    user_id: m.id,
+    name: m.name,
+    username: m.username,
+    avatar: m.avatar,
+    total_hours: Number(m.total_hours || 0),
+    pomodoros_completed: Number(m.pomodoros || 0),
+    streak: Number(m.streak || 1),
+    level: Number(m.level || 1)
+  }))
+
+  res.json({
+    members,
+    messages,
+    scratchpad: padRow?.content ?? `Welcome to ${club.name} Shared Notes!\n• Key formulas & definitions\n• Exam topics to review together`,
+    resources,
+    leaderboard
+  })
+}
+
+export function postClubMessage(req, res) {
+  const clubId = req.params.id
+  const text = String(req.body?.text || '').trim()
+  if (!text) return res.status(400).json({ error: 'Message cannot be empty.' })
+
+  const club = db.prepare('SELECT id FROM study_clubs WHERE id = ?').get(clubId)
+  if (!club) return res.status(404).json({ error: 'Study club not found.' })
+
+  const id = `cmsg-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`
+  const now = new Date().toISOString()
+
+  db.prepare(`
+    INSERT INTO club_messages (id, club_id, user_id, sender_name, sender_avatar, text, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(id, clubId, req.user.id, req.user.name || req.user.username, req.user.avatar || null, text, now)
+
+  recordDailyActivity(req.user.id)
+  const message = db.prepare('SELECT * FROM club_messages WHERE id = ?').get(id)
+  res.status(201).json({ message })
+}
+
+export function saveClubScratchpad(req, res) {
+  const clubId = req.params.id
+  const content = String(req.body?.content ?? '')
+  const now = new Date().toISOString()
+
+  const existing = db.prepare('SELECT club_id FROM club_scratchpads WHERE club_id = ?').get(clubId)
+  if (existing) {
+    db.prepare('UPDATE club_scratchpads SET content = ?, updated_by = ?, updated_at = ? WHERE club_id = ?')
+      .run(content, req.user.name || req.user.username, now, clubId)
+  } else {
+    db.prepare('INSERT INTO club_scratchpads (club_id, content, updated_by, updated_at) VALUES (?, ?, ?, ?)')
+      .run(clubId, content, req.user.name || req.user.username, now)
+  }
+
+  res.json({ ok: true, content, updatedAt: now })
+}
+
+export function addClubResource(req, res) {
+  const clubId = req.params.id
+  const title = String(req.body?.title || '').trim()
+  const tag = String(req.body?.tag || 'Resource').trim() || 'Resource'
+  if (!title) return res.status(400).json({ error: 'Resource title is required.' })
+
+  const id = `cres-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`
+  const now = new Date().toISOString()
+
+  db.prepare(`
+    INSERT INTO club_resources (id, club_id, user_id, title, tag, added_by, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(id, clubId, req.user.id, title, tag, req.user.name || req.user.username, now)
+
+  const resource = db.prepare('SELECT * FROM club_resources WHERE id = ?').get(id)
+  res.status(201).json({ resource })
+}
+
+export function deleteClubResource(req, res) {
+  const { id: clubId, resourceId } = req.params
+  const existing = db.prepare('SELECT * FROM club_resources WHERE id = ? AND club_id = ?').get(resourceId, clubId)
+  if (!existing) return res.status(404).json({ error: 'Resource not found.' })
+  if (existing.user_id !== req.user.id && req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'You can only remove resources you added.' })
+  }
+  db.prepare('DELETE FROM club_resources WHERE id = ?').run(resourceId)
+  res.json({ ok: true })
+}

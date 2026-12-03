@@ -224,6 +224,37 @@ export function initDatabase() {
     );
 
     CREATE INDEX IF NOT EXISTS idx_daily_activity_user_date ON daily_activity(user_id, activity_date);
+
+    CREATE TABLE IF NOT EXISTS club_messages (
+      id TEXT PRIMARY KEY,
+      club_id TEXT NOT NULL REFERENCES study_clubs(id) ON DELETE CASCADE,
+      user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      sender_name TEXT NOT NULL,
+      sender_avatar TEXT,
+      text TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_club_messages_club ON club_messages(club_id, created_at);
+
+    CREATE TABLE IF NOT EXISTS club_resources (
+      id TEXT PRIMARY KEY,
+      club_id TEXT NOT NULL REFERENCES study_clubs(id) ON DELETE CASCADE,
+      user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      title TEXT NOT NULL,
+      tag TEXT DEFAULT 'Note',
+      added_by TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_club_resources_club ON club_resources(club_id, created_at);
+
+    CREATE TABLE IF NOT EXISTS club_scratchpads (
+      club_id TEXT PRIMARY KEY REFERENCES study_clubs(id) ON DELETE CASCADE,
+      content TEXT NOT NULL DEFAULT '',
+      updated_by TEXT,
+      updated_at TEXT NOT NULL
+    );
   `)
 
   seedInitialData()

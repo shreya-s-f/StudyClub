@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Users,
   Video,
@@ -11,23 +11,30 @@ import {
   Trophy,
   BookOpen,
   MessageSquare,
-  Share2,
   Copy,
-  Crown,
-  Check
+  Trash2
 } from 'lucide-react'
 import { useClub } from '../contexts/ClubContext'
 import { useAuth } from '../contexts/AuthContext'
 import { db } from '../services/db'
 import toast from 'react-hot-toast'
 
+const FOCUS_TAGS = ['Studying', 'Deep Focus', 'Break', 'Need Help']
+
 export default function StudyClubPage() {
-  const { clubs, activeClub, setActiveClub, reloadClubs, chatMessages, sendMessage } = useClub()
+  const { clubs, activeClub, setActiveClub, reloadClubs } = useClub()
   const { user } = useAuth()
 
-  const [activeTab, setActiveTab] = useState('room') // 'room' | 'chat' | 'notes' | 'leaderboard'
+  const [activeTab, setActiveTab] = useState('room') // 'room' | 'chat' | 'resources' | 'leaderboard'
+  const [members, setMembers] = useState([])
+  const [messages, setMessages] = useState([])
   const [leaderboard, setLeaderboard] = useState([])
+  const [resources, setResources] = useState([])
+  const [scratchpad, setScratchpad] = useState('')
+  const [padSaveState, setPadSaveState] = useState('Saved')
+
   const [messageInput, setMessageInput] = useState('')
+  const [sendingMsg, setSendingMsg] = useState(false)
   const [joinCodeInput, setJoinCodeInput] = useState('')
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [showJoinModal, setShowJoinModal] = useState(false)
@@ -38,37 +45,75 @@ export default function StudyClubPage() {
 
   // Virtual room controls
   const [micOn, setMicOn] = useState(false)
-  const [camOn, setCamOn] = useState(true)
+  const [camOn, setCamOn] = useState(false)
   const [handRaised, setHandRaised] = useState(false)
+  const [focusTag, setFocusTag] = useState('Studying')
+  const [cameraStream, setCameraStream] = useState(null)
+  const videoRef = useRef(null)
+  const padTimerRef = useRef(null)
 
-  // Shared study scratchpad (persisted per club)
-  const [scratchpad, setScratchpad] = useState('')
-  const [sharedLinks, setSharedLinks] = useState([
-    { id: 1, title: 'Quantum Mechanics Formula Sheet (PDF)', tag: 'Physics', addedBy: 'Alex Rivera' },
-    { id: 2, title: 'Transformer Architecture & Self-Attention Notes', tag: 'AI / CS', addedBy: 'Sophia Chen' },
-    { id: 3, title: 'Exam Past Papers & Solutions Archive', tag: 'Practice', addedBy: 'Dr. Maya Lin' }
-  ])
+  // Resource form
   const [newResourceTitle, setNewResourceTitle] = useState('')
+  const [newResourceTag, setNewResourceTag] = useState('Note')
 
-  useEffect(() => {
-    if (activeClub?.id) {
-      try {
-        const saved = localStorage.getItem(`studyclub_pad_${activeClub.id}`)
-        setScratchpad(saved || `Welcome to ${activeClub.name} Shared Notes!\n• Key formulas & definitions\n• Exam topics to review together`)
-      } catch {
-        setScratchpad('')
-      }
+  const loadWorkspace = useCallback(async (clubId) => {
+    if (!clubId) return
+    try {
+      const ws = await db.getClubWorkspace(clubId)
+      setMembers(ws.members || [])
+      setMessages(ws.messages || [])
+      setResources(ws.resources || [])
+      setLeaderboard(ws.leaderboard || [])
+      setScratchpad(ws.scratchpad || '')
+    } catch (err) {
+      console.error('Failed to load club workspace:', err)
     }
-  }, [activeClub?.id])
-
-  useEffect(() => {
-    loadLeaderboard()
   }, [])
 
-  const loadLeaderboard = async () => {
-    const data = await db.getLeaderboard()
-    setLeaderboard(data)
-  }
+  useEffect(() => {
+    if (!activeClub?.id) return
+    loadWorkspace(activeClub.id)
+    const interval = setInterval(() => {
+      loadWorkspace(activeClub.id)
+    }, 8000)
+    return () => clearInterval(interval)
+  }, [activeClub?.id, loadWorkspace])
+
+  // Manage real webcam stream when camOn is toggled
+  useEffect(() => {
+    let activeStream = null
+    async function syncCamera() {
+      if (camOn) {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          toast.error('Camera is not supported in this browser.')
+          setCamOn(false)
+          return
+        }
+        try {
+          activeStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+          setCameraStream(activeStream)
+        } catch {
+          toast.error('Camera permission denied or no camera found. Showing your avatar.')
+          setCamOn(false)
+        }
+      } else {
+        setCameraStream((prev) => {
+          if (prev) prev.getTracks().forEach(t => t.stop())
+          return null
+        })
+      }
+    }
+    syncCamera()
+    return () => {
+      if (activeStream) activeStream.getTracks().forEach(t => t.stop())
+    }
+  }, [camOn])
+
+  useEffect(() => {
+    if (videoRef.current && cameraStream) {
+      videoRef.current.srcObject = cameraStream
+    }
+  }, [cameraStream, activeTab])
 
   const handleCreateClub = async (e) => {
     e.preventDefault()
@@ -79,14 +124,15 @@ export default function StudyClubPage() {
         description: newClubDesc,
         owner_name: user?.name || 'Student'
       })
+      window.dispatchEvent(new CustomEvent('studyclub:study-updated'))
       await reloadClubs()
       setActiveClub(created)
       setShowCreateModal(false)
       setNewClubName('')
       setNewClubDesc('')
-      toast.success(`🎉 Created ${created.name}! Share code: ${created.join_code}`)
+      toast.success(`Created ${created.name}! Share code: ${created.join_code}`)
     } catch (err) {
-      toast.error('Failed to create study club')
+      toast.error(err.message || 'Failed to create study club')
     }
   }
 
@@ -99,20 +145,71 @@ export default function StudyClubPage() {
       setActiveClub(joined)
       setShowJoinModal(false)
       setJoinCodeInput('')
-      toast.success(`Welcome to ${joined.name}!`)
+      toast.success(`Joined ${joined.name}!`)
     } catch (err) {
       toast.error(err.message || 'Invalid join code')
     }
   }
 
-  const handleSendMessage = (e) => {
+  const handleSendMessage = async (e) => {
     e.preventDefault()
-    if (!messageInput.trim() || !activeClub) return
-    sendMessage(activeClub.id, messageInput, user?.name || 'You', user?.avatar)
-    setMessageInput('')
+    if (!messageInput.trim() || !activeClub || sendingMsg) return
+    setSendingMsg(true)
+    try {
+      const msg = await db.postClubMessage(activeClub.id, messageInput.trim())
+      setMessages(prev => [...prev, msg])
+      setMessageInput('')
+    } catch (err) {
+      toast.error(err.message || 'Failed to send message')
+    } finally {
+      setSendingMsg(false)
+    }
   }
 
-  const currentClubMessages = activeClub ? (chatMessages[activeClub.id] || []) : []
+  const handleScratchpadChange = (val) => {
+    setScratchpad(val)
+    setPadSaveState('Saving...')
+    if (padTimerRef.current) clearTimeout(padTimerRef.current)
+    padTimerRef.current = setTimeout(async () => {
+      if (!activeClub?.id) return
+      try {
+        await db.saveClubScratchpad(activeClub.id, val)
+        setPadSaveState('Saved')
+      } catch {
+        setPadSaveState('Save failed')
+      }
+    }, 500)
+  }
+
+  const handleAddResource = async (e) => {
+    e.preventDefault()
+    if (!newResourceTitle.trim() || !activeClub) return
+    try {
+      const created = await db.addClubResource(activeClub.id, {
+        title: newResourceTitle.trim(),
+        tag: newResourceTag
+      })
+      setResources(prev => [created, ...prev])
+      setNewResourceTitle('')
+      toast.success('Shared resource added to club!')
+    } catch (err) {
+      toast.error(err.message || 'Failed to add resource')
+    }
+  }
+
+  const handleDeleteResource = async (resourceId) => {
+    if (!activeClub) return
+    try {
+      await db.deleteClubResource(activeClub.id, resourceId)
+      setResources(prev => prev.filter(r => r.id !== resourceId))
+      toast.success('Resource removed')
+    } catch (err) {
+      toast.error(err.message || 'Could not remove resource')
+    }
+  }
+
+  const realMemberCount = members.length || activeClub?.member_count || 1
+  const otherMembers = members.filter(m => m.id !== user?.id)
 
   return (
     <div style={{ display: 'grid', gap: '1.75rem' }}>
@@ -122,7 +219,7 @@ export default function StudyClubPage() {
           <div>
             <h1 style={{ fontSize: '1.75rem', fontWeight: 800 }}>Collaborative Study Clubs</h1>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-              Join live study rooms, chat with peers, share notes, and climb the leaderboard together.
+              Join live study rooms, chat with peers, share notes, and climb the club leaderboard together.
             </p>
           </div>
           <div style={{ display: 'flex', gap: 10 }}>
@@ -173,12 +270,12 @@ export default function StudyClubPage() {
           {/* Club Info Bar */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', borderBottom: '1px solid var(--border)', paddingBottom: '1.25rem', marginBottom: '1.25rem' }}>
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <h2 style={{ fontSize: '1.4rem', fontWeight: 800 }}>{activeClub.name}</h2>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <h2 style={{ fontSize: '1.4rem', fontWeight: 800, margin: 0 }}>{activeClub.name}</h2>
                 <span className="badge badge-accent">Code: {activeClub.join_code}</span>
               </div>
               <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', marginTop: 4 }}>
-                {activeClub.description} • {activeClub.member_count || 12} Members
+                {activeClub.description || 'Collaborative study group'} • {realMemberCount} {realMemberCount === 1 ? 'Member' : 'Members'}
               </p>
             </div>
             <button
@@ -199,10 +296,10 @@ export default function StudyClubPage() {
               <Video size={16} style={{ display: 'inline', marginRight: 6 }} /> Virtual Study Room
             </button>
             <button type="button" onClick={() => setActiveTab('chat')} className={`tab-btn ${activeTab === 'chat' ? 'active' : ''}`}>
-              <MessageSquare size={16} style={{ display: 'inline', marginRight: 6 }} /> Group Chat ({currentClubMessages.length})
+              <MessageSquare size={16} style={{ display: 'inline', marginRight: 6 }} /> Group Chat ({messages.length})
             </button>
             <button type="button" onClick={() => setActiveTab('resources')} className={`tab-btn ${activeTab === 'resources' ? 'active' : ''}`}>
-              <BookOpen size={16} style={{ display: 'inline', marginRight: 6 }} /> Notes & Resources
+              <BookOpen size={16} style={{ display: 'inline', marginRight: 6 }} /> Notes & Resources ({resources.length})
             </button>
             <button type="button" onClick={() => setActiveTab('leaderboard')} className={`tab-btn ${activeTab === 'leaderboard' ? 'active' : ''}`}>
               <Trophy size={16} style={{ display: 'inline', marginRight: 6 }} /> Club Leaderboard
@@ -217,68 +314,121 @@ export default function StudyClubPage() {
                 gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
                 gap: '1.25rem'
               }}>
-                {/* You */}
+                {/* Current User Tile */}
                 <div style={{
-                  height: 200,
-                  background: camOn ? 'linear-gradient(135deg, #FCE7F3 0%, #FFFFFF 50%, #E0F2FE 100%)' : 'var(--bg-primary)',
+                  height: 210,
+                  background: camOn && cameraStream ? '#0F172A' : 'linear-gradient(135deg, #FCE7F3 0%, #FFFFFF 50%, #E0F2FE 100%)',
                   borderRadius: 'var(--radius-md)',
                   border: '2px solid var(--accent)',
                   position: 'relative',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: 'var(--text-primary)',
                   overflow: 'hidden'
                 }}>
-                  {camOn ? (
-                    <img src={user?.avatar} alt="You" style={{ width: 82, height: 82, borderRadius: '50%', border: '3px solid var(--accent)', boxShadow: 'var(--shadow-md)' }} />
+                  {camOn && cameraStream ? (
+                    <video
+                      ref={videoRef}
+                      autoPlay
+                      playsInline
+                      muted
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)' }}
+                    />
                   ) : (
-                    <div style={{ textAlign: 'center', color: 'var(--text-muted)' }}>Camera Off</div>
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+                      <img
+                        src={user?.avatar}
+                        alt={user?.name || 'You'}
+                        style={{ width: 78, height: 78, borderRadius: '50%', border: '3px solid var(--accent)', boxShadow: 'var(--shadow-md)', objectFit: 'cover' }}
+                      />
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                        {camOn ? 'Connecting camera...' : 'Camera Off'}
+                      </span>
+                    </div>
                   )}
-                  <div style={{ position: 'absolute', bottom: 10, left: 10, background: 'rgba(255,255,255,0.9)', padding: '4px 10px', borderRadius: 99, fontSize: '0.75rem', color: 'var(--text-primary)', fontWeight: 700, border: '1px solid var(--border)' }}>
-                    You {handRaised ? '✋ Hand Raised' : '• Studying'}
+
+                  <div style={{ position: 'absolute', top: 10, right: 10, display: 'flex', gap: 6 }}>
+                    <span style={{ background: 'rgba(255,255,255,0.92)', padding: '3px 8px', borderRadius: 99, fontSize: '0.72rem', fontWeight: 700, color: micOn ? '#059669' : 'var(--text-muted)', border: '1px solid var(--border)' }}>
+                      {micOn ? 'Mic On' : 'Muted'}
+                    </span>
+                  </div>
+
+                  <div style={{ position: 'absolute', bottom: 10, left: 10, background: 'rgba(255,255,255,0.94)', padding: '4px 10px', borderRadius: 99, fontSize: '0.76rem', color: 'var(--text-primary)', fontWeight: 700, border: '1px solid var(--border)' }}>
+                    {user?.name?.split(' ')[0] || 'You'} • {handRaised ? '✋ Hand Raised' : focusTag}
                   </div>
                 </div>
 
-                {/* Peer 1 */}
-                <div style={{
-                  height: 200,
-                  background: 'linear-gradient(135deg, #E0F2FE 0%, #FFFFFF 100%)',
-                  borderRadius: 'var(--radius-md)',
-                  border: '1px solid var(--border-blue)',
-                  position: 'relative',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  overflow: 'hidden'
-                }}>
-                  <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80" alt="Alex Rivera" style={{ width: 82, height: 82, borderRadius: '50%', border: '3px solid var(--accent-2)', boxShadow: 'var(--shadow-md)' }} />
-                  <div style={{ position: 'absolute', bottom: 10, left: 10, background: 'rgba(255,255,255,0.9)', padding: '4px 10px', borderRadius: 99, fontSize: '0.75rem', color: 'var(--text-primary)', fontWeight: 700, border: '1px solid var(--border-blue)' }}>
-                    Alex Rivera • 🟢 Focus Mode
+                {/* Other Real Members of This Club */}
+                {otherMembers.map((member) => (
+                  <div
+                    key={member.id}
+                    style={{
+                      height: 210,
+                      background: 'linear-gradient(135deg, #E0F2FE 0%, #FFFFFF 55%, #FCE7F3 100%)',
+                      borderRadius: 'var(--radius-md)',
+                      border: '1px solid var(--border-blue)',
+                      position: 'relative',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 8,
+                      overflow: 'hidden'
+                    }}
+                  >
+                    <img
+                      src={member.avatar || 'https://api.dicebear.com/7.x/bottts/svg?seed=' + encodeURIComponent(member.username || member.name)}
+                      alt={member.name}
+                      style={{ width: 78, height: 78, borderRadius: '50%', border: '3px solid var(--accent-2)', boxShadow: 'var(--shadow-md)', objectFit: 'cover' }}
+                    />
+                    <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                      {Number(member.total_hours || 0)}h studied • {member.streak || 1}d streak
+                    </div>
+                    <div style={{ position: 'absolute', bottom: 10, left: 10, background: 'rgba(255,255,255,0.94)', padding: '4px 10px', borderRadius: 99, fontSize: '0.76rem', color: 'var(--text-primary)', fontWeight: 700, border: '1px solid var(--border-blue)' }}>
+                      {member.name} • {member.club_role === 'owner' ? 'Club Lead' : 'Member'}
+                    </div>
                   </div>
-                </div>
+                ))}
 
-                {/* Peer 2 */}
-                <div style={{
-                  height: 200,
-                  background: 'linear-gradient(135deg, #FCE7F3 0%, #EEF2FF 100%)',
-                  borderRadius: 'var(--radius-md)',
-                  border: '1px solid var(--border)',
-                  position: 'relative',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  overflow: 'hidden'
-                }}>
-                  <img src="https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=150&q=80" alt="Sophia Chen" style={{ width: 82, height: 82, borderRadius: '50%', border: '3px solid var(--accent)', boxShadow: 'var(--shadow-md)' }} />
-                  <div style={{ position: 'absolute', bottom: 10, left: 10, background: 'rgba(255,255,255,0.9)', padding: '4px 10px', borderRadius: 99, fontSize: '0.75rem', color: 'var(--text-primary)', fontWeight: 700, border: '1px solid var(--border)' }}>
-                    Sophia Chen • 🎧 Lo-Fi Focus
+                {/* Invite Card when club has only 1 member */}
+                {otherMembers.length === 0 && (
+                  <div
+                    style={{
+                      height: 210,
+                      background: 'var(--bg-secondary)',
+                      borderRadius: 'var(--radius-md)',
+                      border: '1px dashed var(--border-strong)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      textAlign: 'center',
+                      padding: '1.25rem',
+                      gap: 8
+                    }}
+                  >
+                    <Users size={28} color="var(--accent)" />
+                    <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>Invite Classmates to Join</div>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', maxWidth: 260 }}>
+                      Share join code <strong>{activeClub.join_code}</strong> so friends appear here in your study room.
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(activeClub.join_code)
+                        toast.success('Join code copied!')
+                      }}
+                      className="btn btn-secondary"
+                      style={{ fontSize: '0.78rem', padding: '6px 12px', marginTop: 4 }}
+                    >
+                      <Copy size={13} /> Copy Code
+                    </button>
                   </div>
-                </div>
+                )}
               </div>
 
               {/* Room Controls Bar */}
-              <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 12, background: 'var(--bg-secondary)', padding: '12px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-blue)' }}>
+              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', gap: 10, background: 'var(--bg-secondary)', padding: '12px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-blue)' }}>
                 <button
                   type="button"
                   onClick={() => setMicOn(p => !p)}
@@ -296,13 +446,25 @@ export default function StudyClubPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    setHandRaised(h => !h)
-                    toast.success(!handRaised ? '✋ Hand raised to ask a question!' : 'Hand lowered')
+                    const next = !handRaised
+                    setHandRaised(next)
+                    toast.success(next ? 'Hand raised!' : 'Hand lowered')
                   }}
                   className={`btn ${handRaised ? 'btn-primary' : 'btn-secondary'}`}
                 >
                   ✋ {handRaised ? 'Lower Hand' : 'Raise Hand'}
                 </button>
+                <select
+                  className="input"
+                  value={focusTag}
+                  onChange={(e) => setFocusTag(e.target.value)}
+                  style={{ width: 'auto', minWidth: 135, padding: '8px 12px', fontSize: '0.84rem', fontWeight: 600 }}
+                  title="Your study status"
+                >
+                  {FOCUS_TAGS.map(tag => (
+                    <option key={tag} value={tag}>Status: {tag}</option>
+                  ))}
+                </select>
               </div>
             </div>
           )}
@@ -310,30 +472,42 @@ export default function StudyClubPage() {
           {/* ── TAB 2: GROUP CHAT ── */}
           {activeTab === 'chat' && (
             <div style={{ display: 'flex', flexDirection: 'column', height: 420 }}>
-              <div style={{ flex: 1, overflowY: 'auto', padding: '1rem', background: 'var(--bg-primary)', borderRadius: 'var(--radius-md)', display: 'flex', flexDirection: 'column', gap: 12, marginBottom: '1rem' }}>
-                {currentClubMessages.map((msg) => (
-                  <div key={msg.id} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-                    <img src={msg.avatar} alt={msg.sender} style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover' }} />
-                    <div style={{ background: 'var(--bg-card)', padding: '10px 14px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', maxWidth: '80%' }}>
-                      <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', marginBottom: 2 }}>
-                        <span style={{ fontWeight: 700, fontSize: '0.85rem' }}>{msg.sender}</span>
-                        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{msg.time}</span>
-                      </div>
-                      <div style={{ fontSize: '0.875rem' }}>{msg.text}</div>
-                    </div>
+              <div style={{ flex: 1, overflowY: 'auto', padding: '1rem', background: 'var(--bg-primary)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 12, marginBottom: '1rem' }}>
+                {messages.length === 0 ? (
+                  <div style={{ margin: 'auto', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+                    No messages yet in <strong>{activeClub.name}</strong>. Say hello to start the discussion!
                   </div>
-                ))}
+                ) : (
+                  messages.map((msg) => (
+                    <div key={msg.id} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                      <img
+                        src={msg.sender_avatar || 'https://api.dicebear.com/7.x/bottts/svg?seed=' + encodeURIComponent(msg.sender_name || 'User')}
+                        alt={msg.sender_name}
+                        style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
+                      />
+                      <div style={{ background: 'var(--bg-card)', padding: '10px 14px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', maxWidth: '80%' }}>
+                        <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', marginBottom: 2 }}>
+                          <span style={{ fontWeight: 700, fontSize: '0.85rem' }}>{msg.sender_name}</span>
+                          <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                            {msg.created_at ? new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: '0.875rem', lineHeight: 1.5 }}>{msg.text}</div>
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
 
               <form onSubmit={handleSendMessage} style={{ display: 'flex', gap: 10 }}>
                 <input
                   className="input"
-                  placeholder="Type a message to study club..."
+                  placeholder={`Message ${activeClub.name}...`}
                   value={messageInput}
                   onChange={e => setMessageInput(e.target.value)}
                 />
-                <button type="submit" className="btn btn-primary">
-                  <Send size={16} /> Send
+                <button type="submit" disabled={sendingMsg} className="btn btn-primary">
+                  <Send size={16} /> {sendingMsg ? 'Sending...' : 'Send'}
                 </button>
               </form>
             </div>
@@ -346,19 +520,13 @@ export default function StudyClubPage() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <h3 style={{ fontSize: '1rem', fontWeight: 800, margin: 0 }}>📝 Shared Club Scratchpad</h3>
-                  <span className="badge badge-blue">Auto-Saved</span>
+                  <span className="badge badge-blue">{padSaveState}</span>
                 </div>
                 <textarea
                   className="input"
                   rows={10}
                   value={scratchpad}
-                  onChange={(e) => {
-                    const val = e.target.value
-                    setScratchpad(val)
-                    try {
-                      localStorage.setItem(`studyclub_pad_${activeClub.id}`, val)
-                    } catch {}
-                  }}
+                  onChange={(e) => handleScratchpadChange(e.target.value)}
                   placeholder="Write shared formulas, key definitions, or group study goals here..."
                   style={{ resize: 'vertical', lineHeight: 1.6, background: 'var(--bg-card-solid)' }}
                 />
@@ -368,50 +536,68 @@ export default function StudyClubPage() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <h3 style={{ fontSize: '1rem', fontWeight: 800, margin: 0 }}>📚 Shared Study Materials</h3>
                 <div style={{ display: 'grid', gap: 10 }}>
-                  {sharedLinks.map((res) => (
-                    <div
-                      key={res.id}
-                      style={{
-                        padding: '0.9rem 1rem',
-                        background: 'var(--bg-card-solid)',
-                        borderRadius: '12px',
-                        border: '1px solid var(--border)',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: 10
-                      }}
-                    >
-                      <div>
-                        <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>{res.title}</div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 2 }}>
-                          Added by {res.addedBy}
+                  {resources.length === 0 ? (
+                    <div style={{ padding: '1rem', background: 'var(--bg-secondary)', borderRadius: 12, fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                      No shared resources yet. Add a note, formula sheet, or study link below!
+                    </div>
+                  ) : (
+                    resources.map((res) => (
+                      <div
+                        key={res.id}
+                        style={{
+                          padding: '0.9rem 1rem',
+                          background: 'var(--bg-card-solid)',
+                          borderRadius: '12px',
+                          border: '1px solid var(--border)',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: 10
+                        }}
+                      >
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 700, fontSize: '0.88rem', wordBreak: 'break-word' }}>{res.title}</div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                            Added by {res.added_by}
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                          <span className="badge badge-pink">{res.tag}</span>
+                          {(res.user_id === user?.id || user?.role === 'admin') && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteResource(res.id)}
+                              style={{ color: 'var(--text-muted)', padding: 4 }}
+                              title="Remove resource"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
                         </div>
                       </div>
-                      <span className="badge badge-pink">{res.tag}</span>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
 
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    if (!newResourceTitle.trim()) return
-                    setSharedLinks((prev) => [
-                      { id: Date.now(), title: newResourceTitle.trim(), tag: 'New Note', addedBy: user?.name || 'You' },
-                      ...prev
-                    ])
-                    setNewResourceTitle('')
-                    toast.success('Shared resource added to club!')
-                  }}
-                  style={{ display: 'flex', gap: 8, marginTop: 4 }}
-                >
+                <form onSubmit={handleAddResource} style={{ display: 'flex', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
                   <input
                     className="input"
+                    style={{ flex: 1, minWidth: 180 }}
                     placeholder="Add a study link, book chapter, or topic..."
                     value={newResourceTitle}
                     onChange={(e) => setNewResourceTitle(e.target.value)}
                   />
+                  <select
+                    className="input"
+                    value={newResourceTag}
+                    onChange={(e) => setNewResourceTag(e.target.value)}
+                    style={{ width: 'auto', minWidth: 96 }}
+                  >
+                    <option value="Note">Note</option>
+                    <option value="Formula">Formula</option>
+                    <option value="Practice">Practice</option>
+                    <option value="Link">Link</option>
+                  </select>
                   <button type="submit" className="btn btn-primary">
                     <Plus size={15} /> Share
                   </button>
@@ -422,22 +608,44 @@ export default function StudyClubPage() {
 
           {/* ── TAB 4: LEADERBOARD ── */}
           {activeTab === 'leaderboard' && (
-            <div style={{ display: 'grid', gap: '1.5rem' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
-                {leaderboard.slice(0, 3).map((item, idx) => (
-                  <div key={item.user_id} className="card" style={{ padding: '1.25rem', textAlign: 'center', background: idx === 0 ? 'var(--accent-soft)' : 'var(--bg-card)' }}>
-                    <div style={{ position: 'relative', display: 'inline-block', marginBottom: 8 }}>
-                      <img src={item.avatar} alt={item.name} style={{ width: 56, height: 56, borderRadius: '50%', border: '3px solid var(--accent)' }} />
-                      <div style={{ position: 'absolute', top: -10, right: -10, background: 'var(--accent)', color: 'white', borderRadius: '50%', width: 26, height: 26, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '0.8rem' }}>
-                        #{idx + 1}
+            <div style={{ display: 'grid', gap: '1.25rem' }}>
+              {leaderboard.length === 0 ? (
+                <div style={{ padding: '1.5rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+                  No members ranked in this club yet.
+                </div>
+              ) : (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
+                  {leaderboard.map((item, idx) => (
+                    <div
+                      key={item.user_id}
+                      className="card"
+                      style={{
+                        padding: '1.25rem',
+                        textAlign: 'center',
+                        background: idx === 0 ? 'var(--accent-soft)' : 'var(--bg-card)'
+                      }}
+                    >
+                      <div style={{ position: 'relative', display: 'inline-block', marginBottom: 8 }}>
+                        <img
+                          src={item.avatar || 'https://api.dicebear.com/7.x/bottts/svg?seed=' + encodeURIComponent(item.username || item.name)}
+                          alt={item.name}
+                          style={{ width: 56, height: 56, borderRadius: '50%', border: '3px solid var(--accent)', objectFit: 'cover' }}
+                        />
+                        <div style={{ position: 'absolute', top: -10, right: -10, background: 'var(--accent)', color: 'white', borderRadius: '50%', width: 26, height: 26, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '0.8rem' }}>
+                          #{idx + 1}
+                        </div>
+                      </div>
+                      <div style={{ fontWeight: 800, fontSize: '1rem' }}>{item.name}</div>
+                      <div style={{ fontSize: '0.85rem', color: 'var(--accent-2)', fontWeight: 700, marginTop: 2 }}>
+                        {item.total_hours} Focus Hours
+                      </div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                        {item.pomodoros_completed} Pomodoros • {item.streak} {item.streak === 1 ? 'Day' : 'Days'} Streak
                       </div>
                     </div>
-                    <div style={{ fontWeight: 800, fontSize: '1rem' }}>{item.name}</div>
-                    <div style={{ fontSize: '0.85rem', color: 'var(--accent-2)', fontWeight: 700, marginTop: 2 }}>{item.total_hours} Focus Hours</div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 4 }}>{item.pomodoros_completed} Pomodoros • {item.streak} Day Streak</div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -490,7 +698,7 @@ export default function StudyClubPage() {
             <h3 style={{ fontSize: '1.2rem', fontWeight: 800, marginBottom: '1rem' }}>Join Study Club via Code</h3>
             <form onSubmit={handleJoinClub} style={{ display: 'grid', gap: '1rem' }}>
               <div>
-                <label className="label">Enter 6-Digit Join Code</label>
+                <label className="label">Enter Club Join Code</label>
                 <input
                   className="input"
                   required

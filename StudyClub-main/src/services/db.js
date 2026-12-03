@@ -332,6 +332,7 @@ export const db = {
         method: 'POST',
         body: { code }
       })
+      window.dispatchEvent(new CustomEvent('studyclub:study-updated'))
       return res.club
     }
     const clubs = await this.getClubs()
@@ -354,6 +355,66 @@ export const db = {
     const clubs = getLocalItem(STORAGE_KEYS.CLUBS, DEFAULT_CLUBS)
     const updated = clubs.filter(c => c.id !== id)
     setLocalItem(STORAGE_KEYS.CLUBS, updated)
+    return true
+  },
+
+  async getClubWorkspace(clubId) {
+    if (getAuthToken()) {
+      return await apiRequest(`/api/study-clubs/${encodeURIComponent(clubId)}/workspace`)
+    }
+    return {
+      members: [],
+      messages: [],
+      scratchpad: getLocalItem(`studyclub_pad_${clubId}`, ''),
+      resources: [],
+      leaderboard: []
+    }
+  },
+
+  async postClubMessage(clubId, text) {
+    if (getAuthToken()) {
+      const res = await apiRequest(`/api/study-clubs/${encodeURIComponent(clubId)}/messages`, {
+        method: 'POST',
+        body: { text }
+      })
+      return res.message
+    }
+    return {
+      id: 'cmsg-' + Date.now(),
+      sender_name: 'You',
+      text,
+      created_at: new Date().toISOString()
+    }
+  },
+
+  async saveClubScratchpad(clubId, content) {
+    setLocalItem(`studyclub_pad_${clubId}`, content)
+    if (getAuthToken()) {
+      return await apiRequest(`/api/study-clubs/${encodeURIComponent(clubId)}/scratchpad`, {
+        method: 'PUT',
+        body: { content }
+      })
+    }
+    return { ok: true, content }
+  },
+
+  async addClubResource(clubId, { title, tag }) {
+    if (getAuthToken()) {
+      const res = await apiRequest(`/api/study-clubs/${encodeURIComponent(clubId)}/resources`, {
+        method: 'POST',
+        body: { title, tag }
+      })
+      return res.resource
+    }
+    return { id: 'cres-' + Date.now(), title, tag: tag || 'Resource', added_by: 'You', created_at: new Date().toISOString() }
+  },
+
+  async deleteClubResource(clubId, resourceId) {
+    if (getAuthToken()) {
+      await apiRequest(`/api/study-clubs/${encodeURIComponent(clubId)}/resources/${encodeURIComponent(resourceId)}`, {
+        method: 'DELETE'
+      })
+    }
     return true
   },
 
