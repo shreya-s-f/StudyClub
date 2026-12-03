@@ -418,6 +418,20 @@ export const db = {
     return true
   },
 
+  async updateClubPresence(clubId, payload) {
+    if (getAuthToken() && clubId) {
+      try {
+        return await apiRequest(`/api/study-clubs/${encodeURIComponent(clubId)}/presence`, {
+          method: 'PUT',
+          body: payload
+        })
+      } catch {
+        return null
+      }
+    }
+    return null
+  },
+
   // ── TASKS ──
   async getTasks() {
     if (getAuthToken()) {

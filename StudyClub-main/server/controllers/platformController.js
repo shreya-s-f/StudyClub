@@ -375,12 +375,24 @@ export function getClubWorkspace(req, res) {
   if (!club) return res.status(404).json({ error: 'Study club not found.' })
 
   const members = db.prepare(`
-    SELECT u.id, u.name, u.username, u.avatar, u.total_hours, u.pomodoros, u.streak, u.level, cm.role AS club_role
+    SELECT u.id, u.name, u.username, u.avatar, u.total_hours, u.pomodoros, u.streak, u.level, cm.role AS club_role,
+           cp.mic_on, cp.cam_on, cp.hand_raised, cp.focus_tag, cp.snapshot, cp.updated_at AS presence_updated_at
     FROM club_members cm
     JOIN users u ON u.id = cm.user_id
+    LEFT JOIN club_presence cp ON cp.club_id = cm.club_id AND cp.user_id = cm.user_id
     WHERE cm.club_id = ?
     ORDER BY u.total_hours DESC, u.pomodoros DESC
-  `).all(clubId)
+  `).all(clubId).map((m) => {
+    const isFresh = m.presence_updated_at && (Date.now() - new Date(m.presence_updated_at).getTime() < 20000)
+    return {
+      ...m,
+      mic_on: Boolean(isFresh && m.mic_on),
+      cam_on: Boolean(isFresh && m.cam_on),
+      hand_raised: Boolean(isFresh && m.hand_raised),
+      focus_tag: (isFresh && m.focus_tag) || 'Studying',
+      snapshot: (isFresh && m.cam_on && m.snapshot) ? m.snapshot : null
+    }
+  })
 
   const messages = db.prepare(`
     SELECT id, club_id, user_id, sender_name, sender_avatar, text, created_at
@@ -484,4 +496,36 @@ export function deleteClubResource(req, res) {
   }
   db.prepare('DELETE FROM club_resources WHERE id = ?').run(resourceId)
   res.json({ ok: true })
+}
+
+export function updateClubPresence(req, res) {
+  const clubId = req.params.id
+  const { micOn = false, camOn = false, handRaised = false, focusTag = 'Studying', snapshot = null } = req.body || {}
+  const safeSnapshot = (camOn && typeof snapshot === 'string' && snapshot.startsWith('data:image/') && snapshot.length <= 150000)
+    ? snapshot
+    : null
+  const now = new Date().toISOString()
+
+  db.prepare(`
+    INSERT INTO club_presence (club_id, user_id, mic_on, cam_on, hand_raised, focus_tag, snapshot, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(club_id, user_id) DO UPDATE SET
+      mic_on = excluded.mic_on,
+      cam_on = excluded.cam_on,
+      hand_raised = excluded.hand_raised,
+      focus_tag = excluded.focus_tag,
+      snapshot = excluded.snapshot,
+      updated_at = excluded.updated_at
+  `).run(
+    clubId,
+    req.user.id,
+    micOn ? 1 : 0,
+    camOn ? 1 : 0,
+    handRaised ? 1 : 0,
+    String(focusTag || 'Studying').slice(0, 32),
+    safeSnapshot,
+    now
+  )
+
+  res.json({ ok: true, updatedAt: now })
 }

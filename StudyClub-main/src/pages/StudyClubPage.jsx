@@ -50,8 +50,27 @@ export default function StudyClubPage() {
   const [handRaised, setHandRaised] = useState(false)
   const [focusTag, setFocusTag] = useState('Studying')
   const [cameraStream, setCameraStream] = useState(null)
+  const [micStream, setMicStream] = useState(null)
   const videoRef = useRef(null)
   const padTimerRef = useRef(null)
+  const activeTabRef = useRef(activeTab)
+  activeTabRef.current = activeTab
+
+  const captureVideoSnapshot = useCallback(() => {
+    try {
+      const video = videoRef.current
+      if (!video || video.readyState < 2) return null
+      const canvas = document.createElement('canvas')
+      canvas.width = 240
+      canvas.height = 180
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return null
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+      return canvas.toDataURL('image/jpeg', 0.55)
+    } catch {
+      return null
+    }
+  }, [])
 
   // Resource form
   const [newResourceTitle, setNewResourceTitle] = useState('')
@@ -87,7 +106,7 @@ export default function StudyClubPage() {
     setTimeout(() => setCopiedCode(false), 2000)
   }
 
-  const loadWorkspace = useCallback(async (clubId) => {
+  const loadWorkspace = useCallback(async (clubId, syncScratchpad = true) => {
     if (!clubId) return
     try {
       const ws = await db.getClubWorkspace(clubId)
@@ -95,7 +114,9 @@ export default function StudyClubPage() {
       setMessages(ws.messages || [])
       setResources(ws.resources || [])
       setLeaderboard(ws.leaderboard || [])
-      setScratchpad(ws.scratchpad || '')
+      if (syncScratchpad) {
+        setScratchpad(ws.scratchpad || '')
+      }
     } catch (err) {
       console.error('Failed to load club workspace:', err)
     }
@@ -103,12 +124,38 @@ export default function StudyClubPage() {
 
   useEffect(() => {
     if (!activeClub?.id) return
-    loadWorkspace(activeClub.id)
+    loadWorkspace(activeClub.id, true)
+    const intervalMs = activeTab === 'room' ? 2500 : 6000
     const interval = setInterval(() => {
-      loadWorkspace(activeClub.id)
-    }, 8000)
+      loadWorkspace(activeClub.id, activeTabRef.current !== 'resources')
+    }, intervalMs)
     return () => clearInterval(interval)
-  }, [activeClub?.id, loadWorkspace])
+  }, [activeClub?.id, activeTab, loadWorkspace])
+
+  // Manage real mic stream when micOn is toggled
+  useEffect(() => {
+    let activeAudio = null
+    async function syncMic() {
+      if (micOn) {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return
+        try {
+          activeAudio = await navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+          setMicStream(activeAudio)
+        } catch {
+          // Keep micOn indicator synced even if browser denies mic hardware
+        }
+      } else {
+        setMicStream((prev) => {
+          if (prev) prev.getTracks().forEach(t => t.stop())
+          return null
+        })
+      }
+    }
+    syncMic()
+    return () => {
+      if (activeAudio) activeAudio.getTracks().forEach(t => t.stop())
+    }
+  }, [micOn])
 
   // Manage real webcam stream when camOn is toggled
   useEffect(() => {
@@ -145,6 +192,36 @@ export default function StudyClubPage() {
       videoRef.current.srcObject = cameraStream
     }
   }, [cameraStream, activeTab])
+
+  // Broadcast local mic/cam/hand/status presence (and live video snapshot when camOn) to club peers
+  useEffect(() => {
+    if (!activeClub?.id) return
+    const pushPresence = () => {
+      const snapshot = camOn && cameraStream ? captureVideoSnapshot() : null
+      db.updateClubPresence(activeClub.id, {
+        micOn,
+        camOn,
+        handRaised,
+        focusTag,
+        snapshot
+      })
+    }
+    const initTimer = setTimeout(pushPresence, 250)
+    const syncTimer = setInterval(pushPresence, 2500)
+    return () => {
+      clearTimeout(initTimer)
+      clearInterval(syncTimer)
+    }
+  }, [activeClub?.id, micOn, camOn, handRaised, focusTag, cameraStream, captureVideoSnapshot])
+
+  useEffect(() => {
+    const clubId = activeClub?.id
+    return () => {
+      if (clubId) {
+        db.updateClubPresence(clubId, { micOn: false, camOn: false, handRaised: false, focusTag: 'Studying', snapshot: null })
+      }
+    }
+  }, [activeClub?.id])
 
   const handleCreateClub = async (e) => {
     e.preventDefault()
@@ -394,7 +471,7 @@ export default function StudyClubPage() {
                     key={member.id}
                     style={{
                       height: 300,
-                      background: 'linear-gradient(135deg, #E0F2FE 0%, #FFFFFF 55%, #FCE7F3 100%)',
+                      background: member.cam_on && member.snapshot ? '#0F172A' : 'linear-gradient(135deg, #E0F2FE 0%, #FFFFFF 55%, #FCE7F3 100%)',
                       borderRadius: 'var(--radius-md)',
                       border: '1px solid var(--border-blue)',
                       position: 'relative',
@@ -406,16 +483,38 @@ export default function StudyClubPage() {
                       overflow: 'hidden'
                     }}
                   >
-                    <img
-                      src={member.avatar || 'https://api.dicebear.com/7.x/bottts/svg?seed=' + encodeURIComponent(member.username || member.name)}
-                      alt={member.name}
-                      style={{ width: 78, height: 78, borderRadius: '50%', border: '3px solid var(--accent-2)', boxShadow: 'var(--shadow-md)', objectFit: 'cover' }}
-                    />
-                    <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-                      {Number(member.total_hours || 0)}h studied • {member.streak || 1}d streak
+                    {member.cam_on && member.snapshot ? (
+                      <img
+                        src={member.snapshot}
+                        alt={`${member.name} live camera`}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)' }}
+                      />
+                    ) : (
+                      <>
+                        <img
+                          src={member.avatar || 'https://api.dicebear.com/7.x/bottts/svg?seed=' + encodeURIComponent(member.username || member.name)}
+                          alt={member.name}
+                          style={{ width: 78, height: 78, borderRadius: '50%', border: '3px solid var(--accent-2)', boxShadow: 'var(--shadow-md)', objectFit: 'cover' }}
+                        />
+                        <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                          {member.cam_on ? 'Camera On' : 'Camera Off'} • {Number(member.total_hours || 0)}h studied
+                        </div>
+                      </>
+                    )}
+
+                    <div style={{ position: 'absolute', top: 10, right: 10, display: 'flex', gap: 6 }}>
+                      {member.cam_on && (
+                        <span style={{ background: 'rgba(236, 72, 153, 0.92)', padding: '3px 8px', borderRadius: 99, fontSize: '0.7rem', fontWeight: 700, color: 'white' }}>
+                          LIVE
+                        </span>
+                      )}
+                      <span style={{ background: 'rgba(255,255,255,0.92)', padding: '3px 8px', borderRadius: 99, fontSize: '0.72rem', fontWeight: 700, color: member.mic_on ? '#059669' : 'var(--text-muted)', border: '1px solid var(--border)' }}>
+                        {member.mic_on ? 'Mic On' : 'Muted'}
+                      </span>
                     </div>
+
                     <div style={{ position: 'absolute', bottom: 10, left: 10, background: 'rgba(255,255,255,0.94)', padding: '4px 10px', borderRadius: 99, fontSize: '0.76rem', color: 'var(--text-primary)', fontWeight: 700, border: '1px solid var(--border-blue)' }}>
-                      {member.name} • {member.club_role === 'owner' ? 'Club Lead' : 'Member'}
+                      {member.name} • {member.hand_raised ? '✋ Hand Raised' : (member.focus_tag || 'Studying')}
                     </div>
                   </div>
                 ))}

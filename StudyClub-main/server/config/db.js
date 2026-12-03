@@ -255,6 +255,18 @@ export function initDatabase() {
       updated_by TEXT,
       updated_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS club_presence (
+      club_id TEXT NOT NULL REFERENCES study_clubs(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      mic_on INTEGER NOT NULL DEFAULT 0,
+      cam_on INTEGER NOT NULL DEFAULT 0,
+      hand_raised INTEGER NOT NULL DEFAULT 0,
+      focus_tag TEXT NOT NULL DEFAULT 'Studying',
+      snapshot TEXT,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (club_id, user_id)
+    );
   `)
 
   seedInitialData()

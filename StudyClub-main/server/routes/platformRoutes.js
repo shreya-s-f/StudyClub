@@ -23,7 +23,8 @@ import {
   postClubMessage,
   saveClubScratchpad,
   addClubResource,
-  deleteClubResource
+  deleteClubResource,
+  updateClubPresence
 } from '../controllers/platformController.js'
 
 const router = Router()
@@ -41,6 +42,7 @@ router.post('/study-clubs/:id/messages', postClubMessage)
 router.put('/study-clubs/:id/scratchpad', saveClubScratchpad)
 router.post('/study-clubs/:id/resources', addClubResource)
 router.delete('/study-clubs/:id/resources/:resourceId', deleteClubResource)
+router.put('/study-clubs/:id/presence', updateClubPresence)
 
 router.get('/tasks', listTasks)
 router.post('/tasks', createTask)
