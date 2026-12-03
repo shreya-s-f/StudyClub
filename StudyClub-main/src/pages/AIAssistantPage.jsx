@@ -103,7 +103,8 @@ Try asking me:
   const [uploadedDoc, setUploadedDoc] = useState(null) // { title, fileType, content, previewUrl, imageBase64, mimeType }
   const [customDocTitle, setCustomDocTitle] = useState('')
   const [customDocText, setCustomDocText] = useState('')
-  const [docAiAnswer, setDocAiAnswer] = useState('')
+  const [docChatMessages, setDocChatMessages] = useState([])
+  const [docQuestionInput, setDocQuestionInput] = useState('')
   const [docAiLoading, setDocAiLoading] = useState(false)
 
   // Tab 6: Study Plan Generator State
@@ -191,7 +192,29 @@ Try asking me:
     }
   }
 
-  // Document Reader File Upload & AI Analysis
+  // Document Reader File Upload & ChatGPT-style Q&A
+  const getActiveDocPayload = () => {
+    const title = docMode === 'upload'
+      ? (uploadedDoc?.title || 'Uploaded File')
+      : docMode === 'paste'
+        ? (customDocTitle.trim() || 'Pasted Study Notes')
+        : (selectedDoc?.title || 'Study Document')
+
+    const content = docMode === 'upload'
+      ? (uploadedDoc?.content || '')
+      : docMode === 'paste'
+        ? customDocText
+        : (selectedDoc?.content || '')
+
+    return {
+      title,
+      content,
+      imageBase64: docMode === 'upload' ? uploadedDoc?.imageBase64 : null,
+      mimeType: docMode === 'upload' ? uploadedDoc?.mimeType : null,
+      fileType: docMode === 'upload' ? (uploadedDoc?.fileType || 'text') : 'text'
+    }
+  }
+
   const handleDocFileUpload = async (e) => {
     const file = e.target.files?.[0]
     e.target.value = ''
@@ -200,51 +223,63 @@ Try asking me:
       const parsed = await readUploadedStudyFile(file)
       setUploadedDoc(parsed)
       setDocMode('upload')
-      setDocAiAnswer('')
+      setDocChatMessages([])
       if (parsed.emptyNotice) {
         toast(parsed.emptyNotice)
       } else {
-        toast.success(`Loaded "${parsed.title}"! Click "Explain in Simple English" to analyze.`)
+        toast.success(`Loaded "${parsed.title}"! Analyzing in simple English...`)
+        setDocAiLoading(true)
+        try {
+          const ans = await aiService.analyzeStudyDocument({
+            title: parsed.title,
+            content: parsed.content,
+            imageBase64: parsed.imageBase64,
+            mimeType: parsed.mimeType,
+            fileType: parsed.fileType
+          })
+          setDocChatMessages([{ role: 'assistant', content: ans }])
+          db.recordAiUsage()
+        } finally {
+          setDocAiLoading(false)
+        }
       }
     } catch {
       toast.error('Could not read the selected file.')
     }
   }
 
-  const handleAskAboutDoc = async () => {
-    const activeTitle = docMode === 'upload'
-      ? (uploadedDoc?.title || 'Uploaded File')
-      : docMode === 'paste'
-        ? (customDocTitle.trim() || 'Pasted Study Notes')
-        : (selectedDoc?.title || 'Study Document')
-
-    const activeContent = docMode === 'upload'
-      ? (uploadedDoc?.content || '')
-      : docMode === 'paste'
-        ? customDocText
-        : (selectedDoc?.content || '')
-
-    const imageBase64 = docMode === 'upload' ? uploadedDoc?.imageBase64 : null
-    const mimeType = docMode === 'upload' ? uploadedDoc?.mimeType : null
-    const fileType = docMode === 'upload' ? (uploadedDoc?.fileType || 'text') : 'text'
-
-    if (!activeContent.trim() && !imageBase64) {
+  const handleAskAboutDoc = async (customPrompt = null) => {
+    const payload = getActiveDocPayload()
+    if (!payload.content.trim() && !payload.imageBase64) {
       toast.error('Please upload a PDF, Doc, Photo, or paste some text first!')
       return
     }
 
+    const questionText = typeof customPrompt === 'string'
+      ? customPrompt.trim()
+      : 'Explain this in simple English with examples.'
+
     setDocAiLoading(true)
+    const nextHistory = typeof customPrompt === 'string'
+      ? [...docChatMessages, { role: 'user', content: questionText }]
+      : docChatMessages
+
+    if (typeof customPrompt === 'string') {
+      setDocChatMessages(nextHistory)
+      setDocQuestionInput('')
+    }
+
     try {
-      const ans = await aiService.analyzeStudyDocument({
-        title: activeTitle,
-        content: activeContent,
-        imageBase64,
-        mimeType,
-        fileType
-      })
-      setDocAiAnswer(ans)
+      const ans = typeof customPrompt === 'string'
+        ? await aiService.answerDocumentQuestion({
+            ...payload,
+            question: questionText,
+            history: docChatMessages
+          })
+        : await aiService.analyzeStudyDocument(payload)
+
+      setDocChatMessages([...nextHistory, { role: 'assistant', content: ans }])
       db.recordAiUsage()
-      toast.success('Simple English explanation ready!')
     } catch {
       toast.error('Failed to analyze document')
     } finally {
@@ -618,7 +653,7 @@ Try asking me:
                 type="button"
                 onClick={() => {
                   setDocMode('paste')
-                  setDocAiAnswer('')
+                  setDocChatMessages([])
                 }}
                 className={`btn ${docMode === 'paste' ? 'btn-primary' : 'btn-secondary'}`}
                 style={{ fontSize: '0.78rem', padding: '7px 12px' }}
@@ -631,7 +666,7 @@ Try asking me:
                   onClick={() => {
                     setDocMode('sample')
                     setUploadedDoc(null)
-                    setDocAiAnswer('')
+                    setDocChatMessages([])
                   }}
                   className="btn btn-ghost"
                   style={{ fontSize: '0.76rem', padding: '6px 10px' }}
@@ -712,17 +747,108 @@ Try asking me:
             )}
           </div>
 
-          <div className="card" style={{ padding: '1.5rem', minHeight: 540, maxHeight: 620, overflowY: 'auto' }}>
-            <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '1rem' }}>Simple English Analysis & Examples</h3>
-            {docAiAnswer ? (
-              <div className="ai-markdown" style={{ fontSize: '0.9rem', lineHeight: 1.65 }}>
-                <ReactMarkdown>{docAiAnswer}</ReactMarkdown>
-              </div>
-            ) : (
-              <div style={{ color: 'var(--text-muted)', fontSize: '0.875rem', textAlign: 'center', marginTop: 140, lineHeight: 1.6 }}>
-                Upload a <strong>PDF, Word Doc, Photo</strong>, or <strong>paste text</strong> on the left, then click <strong>"Explain in Simple English"</strong> to get a clear breakdown with real-life examples.
-              </div>
-            )}
+          <div className="card" style={{ padding: '1.5rem', height: 580, display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+              <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0 }}>Ask AI About Your Upload</h3>
+              {docChatMessages.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setDocChatMessages([])}
+                  className="btn btn-ghost"
+                  style={{ fontSize: '0.75rem', padding: '4px 10px' }}
+                >
+                  Clear Chat
+                </button>
+              )}
+            </div>
+
+            <div style={{ flex: 1, overflowY: 'auto', padding: '0.5rem 0.6rem', display: 'flex', flexDirection: 'column', gap: 14, background: 'var(--bg-primary)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
+              {docChatMessages.length === 0 ? (
+                <div style={{ margin: 'auto', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.875rem', padding: '1.5rem', lineHeight: 1.6 }}>
+                  Upload a <strong>PDF, Word Doc, Photo</strong>, or <strong>paste text</strong> on the left, then ask any question below or click <strong>"Explain in Simple English"</strong>.
+                </div>
+              ) : (
+                docChatMessages.map((msg, idx) => (
+                  <div
+                    key={idx}
+                    style={{
+                      display: 'flex',
+                      gap: 10,
+                      alignItems: 'flex-start',
+                      justifyContent: msg.role === 'user' ? 'flex-end' : 'flex-start'
+                    }}
+                  >
+                    {msg.role === 'assistant' && (
+                      <div style={{ width: 30, height: 30, borderRadius: 9, background: 'var(--accent-3)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 2 }}>
+                        <Brain size={16} />
+                      </div>
+                    )}
+                    <div
+                      className="ai-markdown"
+                      style={{
+                        maxWidth: '85%',
+                        padding: '12px 16px',
+                        borderRadius: 14,
+                        background: msg.role === 'user' ? 'var(--accent)' : 'var(--bg-card-solid)',
+                        color: msg.role === 'user' ? 'white' : 'var(--text-primary)',
+                        border: msg.role === 'user' ? 'none' : '1px solid var(--border)',
+                        fontSize: '0.88rem',
+                        lineHeight: 1.6
+                      }}
+                    >
+                      <ReactMarkdown>{msg.content}</ReactMarkdown>
+                    </div>
+                  </div>
+                ))
+              )}
+
+              {docAiLoading && (
+                <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', padding: '6px 10px' }}>
+                  Analyzing your uploaded material...
+                </div>
+              )}
+            </div>
+
+            {/* Quick Prompt Pills */}
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {[
+                'Summarize in simple English',
+                'Give 2 real-life examples',
+                'Make 3 quiz questions',
+                'Explain the hardest part'
+              ].map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  disabled={docAiLoading}
+                  onClick={() => handleAskAboutDoc(q)}
+                  className="btn btn-secondary"
+                  style={{ fontSize: '0.73rem', padding: '5px 10px', borderRadius: 99 }}
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+
+            {/* ChatGPT-style Ask Input */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (!docQuestionInput.trim() || docAiLoading) return
+                handleAskAboutDoc(docQuestionInput)
+              }}
+              style={{ display: 'flex', gap: 8 }}
+            >
+              <input
+                className="input"
+                placeholder="Ask anything about your uploaded PDF, doc, photo, or text..."
+                value={docQuestionInput}
+                onChange={(e) => setDocQuestionInput(e.target.value)}
+              />
+              <button type="submit" disabled={docAiLoading} className="btn btn-primary">
+                <Send size={15} /> Ask
+              </button>
+            </form>
           </div>
         </div>
       )}

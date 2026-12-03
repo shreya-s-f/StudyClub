@@ -438,5 +438,145 @@ Would you like me to generate a 5-question Quiz or a set of Flashcards on this e
     ]
 
     return lines.join('\n')
+  },
+
+  async answerDocumentQuestion({
+    title = 'Study Material',
+    content = '',
+    question = 'Explain this in simple English with examples.',
+    history = [],
+    imageBase64 = null,
+    mimeType = null,
+    fileType = 'text'
+  } = {}) {
+    const cleanText = String(content || '').trim()
+    const cleanQuestion = String(question || '').trim() || 'Explain this in simple English with examples.'
+    const system = `You are a helpful, friendly AI tutor like ChatGPT. Answer the student's question directly and accurately based on their uploaded document, PDF, photo, or text. Use simple, everyday English, clear bullet points, and concrete examples.`
+
+    const historyText = history
+      .slice(-6)
+      .map(m => `${m.role === 'user' ? 'Student' : 'AI'}: ${m.content}`)
+      .join('\n\n')
+
+    const prompt = imageBase64
+      ? `Uploaded photo: "${title}"${cleanText ? `\nStudent notes on photo: "${cleanText}"` : ''}${historyText ? `\n\nRecent conversation:\n${historyText}` : ''}\n\nStudent question: "${cleanQuestion}"`
+      : `Uploaded document ("${title}"):\n"""\n${cleanText.slice(0, 14000)}\n"""${historyText ? `\n\nRecent conversation:\n${historyText}` : ''}\n\nStudent question: "${cleanQuestion}"`
+
+    const inlineImage = imageBase64 && mimeType ? { data: imageBase64, mimeType } : null
+    const apiResult = await callGeminiAPI(prompt, system, inlineImage)
+    if (apiResult) return apiResult
+
+    // Smart Local Retrieval & Q&A Engine
+    const plain = cleanText
+      .replace(/\$\$[\s\S]*?\$\$/g, ' [formula] ')
+      .replace(/\\\([\s\S]*?\\\)/g, ' [symbol] ')
+      .replace(/[#>*_`]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+
+    if (fileType === 'image' && !plain) {
+      return `I can see you uploaded the photo **${title}**.\n\nRight now, pixel-level photo reading requires a Gemini API key (\`VITE_GEMINI_API_KEY\`). **Quick workaround:** type a short description or any text from the photo into the box on the left, and I will immediately answer *"${cleanQuestion}"* in simple English with examples!`
+    }
+
+    const rawUnits = cleanText
+      .split(/\n+|(?<=[.!?])\s+/)
+      .map(s => s.replace(/[#>*_`]/g, '').replace(/\s+/g, ' ').trim())
+      .filter(s => s.length > 18)
+
+    const stopWords = new Set([
+      'what', 'when', 'where', 'which', 'who', 'whom', 'whose', 'why', 'how',
+      'is', 'are', 'was', 'were', 'be', 'been', 'being', 'am',
+      'do', 'does', 'did', 'can', 'could', 'would', 'should', 'will', 'shall',
+      'the', 'a', 'an', 'and', 'or', 'but', 'if', 'in', 'on', 'at', 'to', 'for',
+      'of', 'with', 'by', 'from', 'as', 'into', 'about', 'this', 'that', 'these',
+      'those', 'it', 'its', 'they', 'them', 'we', 'you', 'me', 'my', 'your',
+      'explain', 'simple', 'english', 'please', 'give', 'tell', 'make', 'examples', 'example'
+    ])
+
+    const qLower = cleanQuestion.toLowerCase()
+    const keywords = qLower
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter(w => w.length > 2 && !stopWords.has(w))
+
+    // Quiz generation from uploaded content
+    if (/(quiz|mcq|test me|questions from|practice question)/.test(qLower)) {
+      const sampleUnits = rawUnits.slice(0, 4)
+      if (sampleUnits.length === 0) {
+        return `Please add a bit more text from **${title}** so I can build quiz questions directly from it!`
+      }
+      const quizLines = [`### 📝 Quick Practice Questions from **${title}**`, '']
+      sampleUnits.slice(0, 3).forEach((u, idx) => {
+        const shortFact = u.length > 140 ? u.slice(0, 137) + '...' : u
+        quizLines.push(`${idx + 1}. **In your own words, what does this mean?**`)
+        quizLines.push(`   > "${shortFact}"`)
+        quizLines.push(`   - *Hint:* Explain the main cause, rule, or outcome described here.`)
+      })
+      return quizLines.join('\n')
+    }
+
+    // Score sentences against the user's question
+    const scored = rawUnits.map((unit, idx) => {
+      const uLower = unit.toLowerCase()
+      let score = 0
+      for (const kw of keywords) {
+        if (uLower.includes(kw)) score += 3
+        else if (kw.length > 4 && uLower.includes(kw.slice(0, -1))) score += 1.5
+      }
+      if (keywords.length >= 2 && uLower.includes(keywords.slice(0, 2).join(' '))) score += 5
+      if (/\b(is|means|refers to|defined as|causes|results in)\b|:|=/.test(uLower)) score += 1
+      return { unit, idx, score }
+    })
+
+    scored.sort((a, b) => b.score - a.score || a.idx - b.idx)
+    const bestMatches = scored.filter(s => s.score > 0).slice(0, 4)
+
+    // Summary request
+    if (/(summar|overview|main point|key point|tl;dr|bullet)/.test(qLower)) {
+      const topUnits = rawUnits.slice(0, 5)
+      return [
+        `### 📌 Simple Summary of **${title}**`,
+        '',
+        topUnits.length > 0
+          ? topUnits.map(u => `- ${u}`).join('\n')
+          : `- ${plain.slice(0, 240)}`,
+        '',
+        `**In short:** Focus on how these main ideas connect, and test yourself by explaining the first two points in your own words.`
+      ].join('\n')
+    }
+
+    // Specific Q&A response grounded in the uploaded content
+    if (bestMatches.length > 0) {
+      const answerLines = [
+        `Here is what your uploaded material (**${title}**) says about **"${cleanQuestion}"**:`,
+        '',
+        `#### Key Answer from Your Material`,
+        ...bestMatches.map(m => `- ${m.unit}`),
+        '',
+        `#### In Simple English`,
+        `Put simply, this part of **${title}** explains ${bestMatches[0].unit.charAt(0).toLowerCase() + bestMatches[0].unit.slice(1)}`
+      ]
+
+      if (/(example|analogy|real life|how)/.test(qLower)) {
+        answerLines.push('')
+        answerLines.push(`#### Simple Example`)
+        answerLines.push(`Think of this like following a recipe: each step in **${title}** depends on the step before it — understand the main rule first, then apply it one step at a time.`)
+      }
+
+      return answerLines.join('\n')
+    }
+
+    // Fallback when question keywords aren't literally in the text
+    const previewTopics = rawUnits.slice(0, 3)
+    return [
+      `I checked **${title}**, and I didn't find an exact match for **"${cleanQuestion}"** in the uploaded text.`,
+      '',
+      `#### What Your Material Covers:`,
+      ...(previewTopics.length > 0
+        ? previewTopics.map(t => `- ${t}`)
+        : [`- ${plain.slice(0, 220) || 'No readable text extracted yet.'}`]),
+      '',
+      `Try asking about one of the topics above, or ask **"Summarize this in simple English"**!`
+    ].join('\n')
   }
 }
