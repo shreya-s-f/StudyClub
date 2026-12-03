@@ -77,6 +77,7 @@ export function createStudyClub(req, res) {
   `).run(`cm-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, id, req.user.id, now)
 
   const club = db.prepare('SELECT *, 1 AS member_count FROM study_clubs WHERE id = ?').get(id)
+  recordDailyActivity(req.user.id)
   res.status(201).json({ club })
 }
 
@@ -97,6 +98,8 @@ export function joinStudyClubByCode(req, res) {
       INSERT INTO club_members (id, club_id, user_id, role, joined_at)
       VALUES (?, ?, ?, 'member', ?)
     `).run(`cm-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, club.id, req.user.id, new Date().toISOString())
+    db.prepare('UPDATE users SET xp = xp + 15, updated_at = ? WHERE id = ?').run(new Date().toISOString(), req.user.id)
+    recordDailyActivity(req.user.id)
   }
 
   const updated = db.prepare(`

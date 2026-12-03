@@ -16,7 +16,9 @@ export function signToken(user) {
     {
       sub: user.id,
       username: user.username,
-      role: user.role
+      role: user.role,
+      name: user.name,
+      email: user.email
     },
     getJwtSecret(),
     { expiresIn: '7d' }
@@ -36,7 +38,29 @@ export function authenticateJWT(req, res, next) {
 
   try {
     const decoded = jwt.verify(token, getJwtSecret())
-    const userRow = db.prepare('SELECT * FROM users WHERE id = ?').get(decoded.sub)
+    let userRow = db.prepare('SELECT * FROM users WHERE id = ?').get(decoded.sub)
+
+    // On Vercel serverless, /tmp/studyclub.db is ephemeral across cold starts.
+    // Restore verified student accounts from the signed JWT so active sessions don't break.
+    if (!userRow && process.env.VERCEL && decoded.sub && decoded.role === 'student') {
+      const now = new Date().toISOString()
+      const safeUsername = String(decoded.username || `user_${Date.now()}`).toLowerCase()
+      const safeName = String(decoded.name || safeUsername)
+      const safeEmail = String(decoded.email || `${safeUsername}@studyclub.local`).toLowerCase()
+      const avatar = `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(safeName)}`
+      try {
+        db.prepare(`
+          INSERT OR IGNORE INTO users (
+            id, name, username, email, password_hash, role, is_primary_admin,
+            major, department, avatar, bio, streak, total_hours, pomodoros,
+            level, xp, status, last_login_at, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, 'restored-session', 'student', 0, 'Computer Science & AI', 'Academic', ?, 'Student member on StudyClub.', 1, 0, 0, 1, 150, 'active', ?, ?, ?)
+        `).run(decoded.sub, safeName, safeUsername, safeEmail, avatar, now, now, now)
+        userRow = db.prepare('SELECT * FROM users WHERE id = ?').get(decoded.sub)
+      } catch {
+        // ignore restore collision
+      }
+    }
 
     if (!userRow) {
       return res.status(401).json({ error: 'Invalid session. User account no longer exists.' })

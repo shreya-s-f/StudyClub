@@ -12,6 +12,7 @@ import {
   BookOpen,
   MessageSquare,
   Copy,
+  Check,
   Trash2
 } from 'lucide-react'
 import { useClub } from '../contexts/ClubContext'
@@ -55,6 +56,36 @@ export default function StudyClubPage() {
   // Resource form
   const [newResourceTitle, setNewResourceTitle] = useState('')
   const [newResourceTag, setNewResourceTag] = useState('Note')
+  const [copiedCode, setCopiedCode] = useState(false)
+
+  const copyJoinCode = async (code) => {
+    if (!code) return
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(code)
+      } else {
+        throw new Error('Clipboard API unavailable')
+      }
+    } catch {
+      try {
+        const ta = document.createElement('textarea')
+        ta.value = code
+        ta.style.position = 'fixed'
+        ta.style.opacity = '0'
+        document.body.appendChild(ta)
+        ta.focus()
+        ta.select()
+        document.execCommand('copy')
+        document.body.removeChild(ta)
+      } catch {
+        toast.error('Unable to copy code')
+        return
+      }
+    }
+    setCopiedCode(true)
+    toast.success(`Copied join code: ${code}`)
+    setTimeout(() => setCopiedCode(false), 2000)
+  }
 
   const loadWorkspace = useCallback(async (clubId) => {
     if (!clubId) return
@@ -143,6 +174,7 @@ export default function StudyClubPage() {
       const joined = await db.joinClubByCode(joinCodeInput)
       await reloadClubs()
       setActiveClub(joined)
+      await loadWorkspace(joined.id)
       setShowJoinModal(false)
       setJoinCodeInput('')
       toast.success(`Joined ${joined.name}!`)
@@ -280,13 +312,11 @@ export default function StudyClubPage() {
             </div>
             <button
               type="button"
-              onClick={() => {
-                navigator.clipboard.writeText(activeClub.join_code)
-                toast.success('Join code copied to clipboard!')
-              }}
+              onClick={() => copyJoinCode(activeClub.join_code)}
               className="btn btn-secondary"
             >
-              <Copy size={14} /> Copy Join Code
+              {copiedCode ? <Check size={14} color="#10B981" /> : <Copy size={14} />}
+              {copiedCode ? 'Copied!' : 'Copy Join Code'}
             </button>
           </div>
 
@@ -316,7 +346,7 @@ export default function StudyClubPage() {
               }}>
                 {/* Current User Tile */}
                 <div style={{
-                  height: 210,
+                  height: 300,
                   background: camOn && cameraStream ? '#0F172A' : 'linear-gradient(135deg, #FCE7F3 0%, #FFFFFF 50%, #E0F2FE 100%)',
                   borderRadius: 'var(--radius-md)',
                   border: '2px solid var(--accent)',
@@ -363,7 +393,7 @@ export default function StudyClubPage() {
                   <div
                     key={member.id}
                     style={{
-                      height: 210,
+                      height: 300,
                       background: 'linear-gradient(135deg, #E0F2FE 0%, #FFFFFF 55%, #FCE7F3 100%)',
                       borderRadius: 'var(--radius-md)',
                       border: '1px solid var(--border-blue)',
@@ -394,7 +424,7 @@ export default function StudyClubPage() {
                 {otherMembers.length === 0 && (
                   <div
                     style={{
-                      height: 210,
+                      height: 300,
                       background: 'var(--bg-secondary)',
                       borderRadius: 'var(--radius-md)',
                       border: '1px dashed var(--border-strong)',
@@ -404,7 +434,7 @@ export default function StudyClubPage() {
                       justifyContent: 'center',
                       textAlign: 'center',
                       padding: '1.25rem',
-                      gap: 8
+                      gap: 10
                     }}
                   >
                     <Users size={28} color="var(--accent)" />
@@ -414,14 +444,12 @@ export default function StudyClubPage() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => {
-                        navigator.clipboard.writeText(activeClub.join_code)
-                        toast.success('Join code copied!')
-                      }}
+                      onClick={() => copyJoinCode(activeClub.join_code)}
                       className="btn btn-secondary"
                       style={{ fontSize: '0.78rem', padding: '6px 12px', marginTop: 4 }}
                     >
-                      <Copy size={13} /> Copy Code
+                      {copiedCode ? <Check size={13} color="#10B981" /> : <Copy size={13} />}
+                      {copiedCode ? 'Copied!' : 'Copy Code'}
                     </button>
                   </div>
                 )}
