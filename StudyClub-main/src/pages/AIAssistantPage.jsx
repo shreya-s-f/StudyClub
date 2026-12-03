@@ -361,7 +361,7 @@ Try asking me:
       if (parsed.emptyNotice) {
         toast(parsed.emptyNotice)
       } else {
-        toast.success(`Loaded "${parsed.title}"! Analyzing in simple English...`)
+        toast.success(`Loaded "${parsed.title}"! Analyzing...`)
         setDocAiLoading(true)
         try {
           const ans = await aiService.analyzeStudyDocument({
@@ -391,7 +391,7 @@ Try asking me:
 
     const questionText = typeof customPrompt === 'string'
       ? customPrompt.trim()
-      : 'Explain this in simple English with examples.'
+      : 'Summarize the key points.'
 
     setDocAiLoading(true)
     const nextHistory = typeof customPrompt === 'string'
@@ -775,7 +775,7 @@ Try asking me:
               className="btn btn-primary"
               style={{ width: '100%' }}
             >
-              <Sparkles size={16} /> {summaryLoading ? 'Summarizing...' : 'Summarize in Simple English'}
+              <Sparkles size={16} /> {summaryLoading ? 'Summarizing...' : 'Summarize'}
             </button>
           </div>
 
@@ -807,7 +807,7 @@ Try asking me:
               </>
             ) : (
               <div style={{ color: 'var(--text-muted)', fontSize: '0.875rem', fontStyle: 'italic', margin: 'auto', textAlign: 'center', lineHeight: 1.6 }}>
-                Upload a PDF, Word Doc, Photo, YouTube/Website link, or paste notes on the left to get a simple-English summary and ask questions.
+                Upload a PDF, Word Doc, Photo, YouTube/Website link, or paste notes on the left to get a concise summary and ask questions.
               </div>
             )}
           </div>
@@ -821,7 +821,7 @@ Try asking me:
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
               <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0 }}>Study Doc, PDF, Photo & Text Reader</h3>
               <button type="button" onClick={handleAskAboutDoc} disabled={docAiLoading} className="btn btn-primary" style={{ fontSize: '0.8rem' }}>
-                <Sparkles size={14} /> {docAiLoading ? 'Analyzing...' : 'Explain in Simple English'}
+                <Sparkles size={14} /> {docAiLoading ? 'Analyzing...' : 'Explain with AI'}
               </button>
             </div>
 
@@ -1002,7 +1002,7 @@ Try asking me:
             <div style={{ flex: 1, overflowY: 'auto', padding: '0.5rem 0.6rem', display: 'flex', flexDirection: 'column', gap: 14, background: 'var(--bg-primary)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
               {docChatMessages.length === 0 ? (
                 <div style={{ margin: 'auto', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.875rem', padding: '1.5rem', lineHeight: 1.6 }}>
-                  Upload a <strong>PDF, Word Doc, Photo</strong>, or <strong>paste text</strong> on the left, then ask any question below or click <strong>"Explain in Simple English"</strong>.
+                  Upload a <strong>PDF, Word Doc, Photo</strong>, <strong>YouTube/Website link</strong>, or <strong>paste text</strong> on the left, then ask any question below.
                 </div>
               ) : (
                 docChatMessages.map((msg, idx) => (
@@ -1049,8 +1049,8 @@ Try asking me:
             {/* Quick Prompt Pills */}
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {[
-                'Summarize in simple English',
-                'Give 2 real-life examples',
+                'Summarize key points',
+                'Give 1 real-life example',
                 'Make 3 quiz questions',
                 'Explain the hardest part'
               ].map((q) => (
