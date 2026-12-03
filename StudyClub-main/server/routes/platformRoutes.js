@@ -24,7 +24,8 @@ import {
   saveClubScratchpad,
   addClubResource,
   deleteClubResource,
-  updateClubPresence
+  updateClubPresence,
+  extractUrlContent
 } from '../controllers/platformController.js'
 
 const router = Router()
@@ -59,5 +60,6 @@ router.post('/study-hours', logStudyHours)
 router.post('/pomodoro', recordPomodoroSession)
 router.post('/activity/ai', recordAiActivity)
 router.get('/achievements', getAchievements)
+router.post('/ai/extract-url', extractUrlContent)
 
 export default router

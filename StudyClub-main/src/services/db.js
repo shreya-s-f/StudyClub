@@ -432,6 +432,13 @@ export const db = {
     return null
   },
 
+  async extractUrlContent(url) {
+    return await apiRequest('/api/ai/extract-url', {
+      method: 'POST',
+      body: { url }
+    })
+  },
+
   // ── TASKS ──
   async getTasks() {
     if (getAuthToken()) {

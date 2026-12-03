@@ -13,6 +13,7 @@ import {
   BookOpen,
   Upload,
   Image as ImageIcon,
+  Link2,
   X,
   HelpCircle as QuestionIcon
 } from 'lucide-react'
@@ -99,10 +100,12 @@ Try asking me:
 
   // Tab 5: Document Reader State
   const [selectedDoc, setSelectedDoc] = useState(SAMPLE_STUDY_DOCUMENTS[0])
-  const [docMode, setDocMode] = useState('sample') // 'sample' | 'upload' | 'paste'
-  const [uploadedDoc, setUploadedDoc] = useState(null) // { title, fileType, content, previewUrl, imageBase64, mimeType }
+  const [docMode, setDocMode] = useState('sample') // 'sample' | 'upload' | 'paste' | 'link'
+  const [uploadedDoc, setUploadedDoc] = useState(null) // { title, fileType, content, previewUrl, imageBase64, mimeType, sourceUrl, kind }
   const [customDocTitle, setCustomDocTitle] = useState('')
   const [customDocText, setCustomDocText] = useState('')
+  const [linkUrlInput, setLinkUrlInput] = useState('')
+  const [linkFetching, setLinkFetching] = useState(false)
   const [docChatMessages, setDocChatMessages] = useState([])
   const [docQuestionInput, setDocQuestionInput] = useState('')
   const [docAiLoading, setDocAiLoading] = useState(false)
@@ -194,13 +197,13 @@ Try asking me:
 
   // Document Reader File Upload & ChatGPT-style Q&A
   const getActiveDocPayload = () => {
-    const title = docMode === 'upload'
-      ? (uploadedDoc?.title || 'Uploaded File')
+    const title = (docMode === 'upload' || docMode === 'link')
+      ? (uploadedDoc?.title || 'Uploaded Content')
       : docMode === 'paste'
         ? (customDocTitle.trim() || 'Pasted Study Notes')
         : (selectedDoc?.title || 'Study Document')
 
-    const content = docMode === 'upload'
+    const content = (docMode === 'upload' || docMode === 'link')
       ? (uploadedDoc?.content || '')
       : docMode === 'paste'
         ? customDocText
@@ -212,6 +215,45 @@ Try asking me:
       imageBase64: docMode === 'upload' ? uploadedDoc?.imageBase64 : null,
       mimeType: docMode === 'upload' ? uploadedDoc?.mimeType : null,
       fileType: docMode === 'upload' ? (uploadedDoc?.fileType || 'text') : 'text'
+    }
+  }
+
+  const handleFetchLink = async (e) => {
+    e.preventDefault()
+    if (!linkUrlInput.trim() || linkFetching) return
+    setLinkFetching(true)
+    setDocChatMessages([])
+    try {
+      const extracted = await db.extractUrlContent(linkUrlInput.trim())
+      setUploadedDoc({
+        title: extracted.title,
+        fileType: extracted.kind === 'youtube' ? 'youtube' : 'website',
+        sourceUrl: extracted.sourceUrl,
+        hasTranscript: extracted.hasTranscript,
+        content: extracted.content
+      })
+      setDocMode('link')
+      toast.success(
+        extracted.kind === 'youtube'
+          ? `Loaded YouTube video${extracted.hasTranscript ? ' + transcript' : ''}! Analyzing...`
+          : 'Loaded website content! Analyzing...'
+      )
+      setDocAiLoading(true)
+      try {
+        const ans = await aiService.analyzeStudyDocument({
+          title: extracted.title,
+          content: extracted.content,
+          fileType: 'text'
+        })
+        setDocChatMessages([{ role: 'assistant', content: ans }])
+        db.recordAiUsage()
+      } finally {
+        setDocAiLoading(false)
+      }
+    } catch (err) {
+      toast.error(err.message || 'Could not extract content from that URL')
+    } finally {
+      setLinkFetching(false)
     }
   }
 
@@ -660,6 +702,16 @@ Try asking me:
               >
                 <FileText size={14} /> Paste / Type Text
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDocMode('link')
+                }}
+                className={`btn ${docMode === 'link' ? 'btn-primary' : 'btn-secondary'}`}
+                style={{ fontSize: '0.78rem', padding: '7px 12px' }}
+              >
+                <Link2 size={14} /> YouTube / Website Link
+              </button>
               {docMode !== 'sample' && (
                 <button
                   type="button"
@@ -737,6 +789,46 @@ Try asking me:
                   value={customDocText}
                   onChange={(e) => setCustomDocText(e.target.value)}
                 />
+              </div>
+            )}
+
+            {docMode === 'link' && (
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <form onSubmit={handleFetchLink} style={{ display: 'flex', gap: 8 }}>
+                  <input
+                    className="input"
+                    type="url"
+                    required
+                    placeholder="Paste YouTube video URL or website link (https://...)"
+                    value={linkUrlInput}
+                    onChange={(e) => setLinkUrlInput(e.target.value)}
+                  />
+                  <button type="submit" disabled={linkFetching} className="btn btn-primary" style={{ flexShrink: 0 }}>
+                    {linkFetching ? 'Fetching...' : 'Fetch & Analyze'}
+                  </button>
+                </form>
+
+                {uploadedDoc && (uploadedDoc.fileType === 'youtube' || uploadedDoc.fileType === 'website') && (
+                  <>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', background: 'var(--accent-soft)', borderRadius: 10, gap: 8 }}>
+                      <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--accent)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {uploadedDoc.fileType === 'youtube' ? '📺 YouTube:' : '🌐 Website:'} {uploadedDoc.title}
+                      </div>
+                      {uploadedDoc.sourceUrl && (
+                        <a href={uploadedDoc.sourceUrl} target="_blank" rel="noreferrer" style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--accent-2)', flexShrink: 0 }}>
+                          Open Link
+                        </a>
+                      )}
+                    </div>
+                    <textarea
+                      className="input"
+                      style={{ flex: 1, minHeight: 240, resize: 'vertical', lineHeight: 1.6, fontSize: '0.85rem' }}
+                      value={uploadedDoc.content}
+                      onChange={(e) => setUploadedDoc(prev => ({ ...prev, content: e.target.value }))}
+                      placeholder="Extracted transcript or website text appears here..."
+                    />
+                  </>
+                )}
               </div>
             )}
 

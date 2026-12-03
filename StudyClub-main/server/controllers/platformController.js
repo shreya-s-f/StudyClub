@@ -529,3 +529,189 @@ export function updateClubPresence(req, res) {
 
   res.json({ ok: true, updatedAt: now })
 }
+
+function decodeHtmlEntities(str = '') {
+  return str
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&#(\d+);/g, (_, num) => String.fromCharCode(Number(num)))
+}
+
+function isBlockedHostname(hostname = '') {
+  const h = hostname.toLowerCase()
+  return (
+    h === 'localhost' ||
+    h === '127.0.0.1' ||
+    h === '::1' ||
+    h.startsWith('10.') ||
+    h.startsWith('192.168.') ||
+    h.startsWith('169.254.') ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(h)
+  )
+}
+
+function extractYouTubeId(rawUrl) {
+  try {
+    const u = new URL(rawUrl)
+    const host = u.hostname.replace(/^www\./, '').toLowerCase()
+    if (host === 'youtu.be') return u.pathname.slice(1).split('/')[0] || null
+    if (host.includes('youtube.com')) {
+      if (u.searchParams.get('v')) return u.searchParams.get('v')
+      const parts = u.pathname.split('/').filter(Boolean)
+      if (parts[0] === 'shorts' || parts[0] === 'embed' || parts[0] === 'live') {
+        return parts[1] || null
+      }
+    }
+  } catch {}
+  return null
+}
+
+export async function extractUrlContent(req, res) {
+  const rawUrl = String(req.body?.url || '').trim()
+  let parsedUrl
+  try {
+    parsedUrl = new URL(rawUrl)
+    if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
+      return res.status(400).json({ error: 'Only http:// and https:// URLs are supported.' })
+    }
+    if (isBlockedHostname(parsedUrl.hostname)) {
+      return res.status(400).json({ error: 'Local or private network URLs are not allowed.' })
+    }
+  } catch {
+    return res.status(400).json({ error: 'Please enter a valid URL (e.g. https://...)' })
+  }
+
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 10000)
+
+  try {
+    const ytId = extractYouTubeId(rawUrl)
+
+    if (ytId) {
+      const watchUrl = `https://www.youtube.com/watch?v=${ytId}`
+      const [pageRes, oembedRes] = await Promise.all([
+        fetch(watchUrl, {
+          signal: controller.signal,
+          headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36', 'Accept-Language': 'en-US,en;q=0.9' }
+        }),
+        fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(watchUrl)}&format=json`, { signal: controller.signal }).catch(() => null)
+      ])
+
+      const html = await pageRes.text()
+      const oembed = oembedRes && oembedRes.ok ? await oembedRes.json().catch(() => null) : null
+      const titleMatch = html.match(/<title>([\s\S]*?)<\/title>/i)
+      const title = oembed?.title || (titleMatch ? decodeHtmlEntities(titleMatch[1]).replace(/\s*-\s*YouTube$/i, '').trim() : `YouTube Video (${ytId})`)
+      const author = oembed?.author_name || ''
+
+      // Extract description & caption track URL from ytInitialPlayerResponse
+      let description = ''
+      let transcriptText = ''
+      const playerMatch = html.match(/ytInitialPlayerResponse\s*=\s*(\{.+?\});/s)
+      if (playerMatch) {
+        try {
+          const playerJson = JSON.parse(playerMatch[1])
+          description = playerJson?.videoDetails?.shortDescription || ''
+          const tracks = playerJson?.captions?.playerCaptionsTracklistRenderer?.captionTracks || []
+          const enTrack = tracks.find(t => (t.languageCode || '').startsWith('en')) || tracks[0]
+          if (enTrack?.baseUrl) {
+            const capRes = await fetch(enTrack.baseUrl, { signal: controller.signal })
+            if (capRes.ok) {
+              const capXml = await capRes.text()
+              const segments = [...capXml.matchAll(/<text[^>]*>([\s\S]*?)<\/text>/g)]
+                .map(m => decodeHtmlEntities(m[1]).replace(/\n+/g, ' ').trim())
+                .filter(Boolean)
+              transcriptText = segments.join(' ').replace(/\s+/g, ' ').trim()
+            }
+          }
+        } catch {}
+      }
+
+      if (!description) {
+        const metaDesc = html.match(/<meta\s+name=["']description["']\s+content=["']([\s\S]*?)["']/i)
+        if (metaDesc) description = decodeHtmlEntities(metaDesc[1]).trim()
+      }
+
+      const sections = [`YouTube Video: ${title}`]
+      if (author) sections.push(`Channel: ${author}`)
+      if (description) sections.push(`Description:\n${description}`)
+      if (transcriptText) sections.push(`Video Transcript:\n${transcriptText.slice(0, 12000)}`)
+
+      const content = sections.join('\n\n').trim()
+      if (!transcriptText && !description) {
+        return res.status(422).json({ error: 'Could not extract transcript or description from this YouTube video. Try pasting key notes instead.' })
+      }
+
+      return res.json({
+        ok: true,
+        kind: 'youtube',
+        title,
+        author,
+        sourceUrl: watchUrl,
+        hasTranscript: Boolean(transcriptText),
+        content
+      })
+    }
+
+    // Website / Article extraction
+    const pageRes = await fetch(parsedUrl.toString(), {
+      signal: controller.signal,
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36', 'Accept': 'text/html,application/xhtml+xml,text/plain' }
+    })
+
+    if (!pageRes.ok) {
+      return res.status(422).json({ error: `Website returned HTTP ${pageRes.status}. Try copying and pasting the text instead.` })
+    }
+
+    const rawText = await pageRes.text()
+    const contentType = pageRes.headers.get('content-type') || ''
+
+    if (!contentType.includes('html')) {
+      return res.json({
+        ok: true,
+        kind: 'website',
+        title: parsedUrl.hostname,
+        sourceUrl: parsedUrl.toString(),
+        content: rawText.slice(0, 14000).trim()
+      })
+    }
+
+    const titleMatch = rawText.match(/<title[^>]*>([\s\S]*?)<\/title>/i)
+    const metaMatch = rawText.match(/<meta[^>]+name=["']description["'][^>]+content=["']([\s\S]*?)["']/i)
+    const title = titleMatch ? decodeHtmlEntities(titleMatch[1]).replace(/\s+/g, ' ').trim() : parsedUrl.hostname
+    const metaDesc = metaMatch ? decodeHtmlEntities(metaMatch[1]).replace(/\s+/g, ' ').trim() : ''
+
+    const cleanedBody = rawText
+      .replace(/<(script|style|noscript|svg|nav|footer|header|aside)[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<\/(p|div|h1|h2|h3|h4|li|tr|section|article)>/gi, '\n')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\n{3,}/g, '\n\n')
+      .replace(/[ \t]{2,}/g, ' ')
+
+    const bodyText = decodeHtmlEntities(cleanedBody).trim().slice(0, 14000)
+    const content = [metaDesc ? `Summary: ${metaDesc}` : '', bodyText].filter(Boolean).join('\n\n').trim()
+
+    if (!content) {
+      return res.status(422).json({ error: 'Could not extract readable text from this website. It may require login or JavaScript rendering.' })
+    }
+
+    res.json({
+      ok: true,
+      kind: 'website',
+      title,
+      sourceUrl: parsedUrl.toString(),
+      content
+    })
+  } catch (err) {
+    res.status(422).json({
+      error: err.name === 'AbortError'
+        ? 'Request timed out while fetching that link.'
+        : 'Could not fetch that URL. Please check the link or paste the text directly.'
+    })
+  } finally {
+    clearTimeout(timer)
+  }
+}
