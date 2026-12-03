@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard,
@@ -6,87 +6,115 @@ import {
   Clock,
   Sparkles,
   CalendarCheck,
+  Trophy,
   ArrowRight,
   ArrowLeft,
-  X,
-  Compass
+  X
 } from 'lucide-react'
 
 const TOUR_STEPS = [
   {
     id: 'dashboard',
-    title: 'Your Study Dashboard',
-    subtitle: 'Track focus hours, streaks, tasks & weekly progress',
+    target: 'nav-dashboard',
+    placement: 'right',
+    title: 'Dashboard',
+    route: '/dashboard',
     icon: LayoutDashboard,
     color: '#EC4899',
-    route: '/dashboard',
-    points: [
-      'See your daily streak, Scholar Level, XP, and daily focus goal at a glance.',
-      'Check off today’s tasks and review quick flashcards right from the home screen.',
-      'Track your Monday–Sunday study hours in the live Weekly Study Hours chart.'
-    ]
+    description: 'Your home screen showing your daily focus goal, tasks due, XP level, and your Monday–Sunday Weekly Study Hours chart.'
   },
   {
     id: 'clubs',
-    title: 'Collaborative Study Clubs',
-    subtitle: 'Study live with classmates in virtual rooms',
+    target: 'nav-clubs',
+    placement: 'right',
+    title: 'Study Clubs',
+    route: '/clubs',
     icon: Users,
     color: '#0EA5E9',
-    route: '/clubs',
-    points: [
-      'Create a new study club or join one using a club code.',
-      'Turn on your camera, mic, hand-raise, and focus status in the Virtual Study Room.',
-      'Use persistent Group Chat, Shared Scratchpad, Resources, and Club Leaderboard.'
-    ]
-  },
-  {
-    id: 'pomodoro',
-    title: 'Pomodoro Timer & Ambient Audio',
-    subtitle: 'Stay focused across every page',
-    icon: Clock,
-    color: '#6366F1',
-    route: '/dashboard',
-    points: [
-      'Start a 25-minute focus session from the top bar or the "Start 25m Focus" button.',
-      'Play built-in Gentle Rain, Chill Lo-Fi Beats, or Cafe Ambience while you study.',
-      'Completed sessions automatically update your Focus Hours, XP, and Weekly Chart.'
-    ]
+    description: 'Create a study club or join one with a code. Study together in the Virtual Study Room with camera/mic, group chat, shared notes, and club leaderboard.'
   },
   {
     id: 'ai',
-    title: 'AI Study Toolkit',
-    subtitle: 'Tutor chat, flashcards, quizzes & file/link analysis',
+    target: 'nav-ai',
+    placement: 'right',
+    title: 'AI Assistant',
+    route: '/ai',
     icon: Sparkles,
     color: '#8B5CF6',
-    route: '/ai',
-    points: [
-      'Ask StudyBot questions or generate 3D flipping flashcards and 5-question quizzes.',
-      'Upload a PDF, Word Doc, Photo, or paste a YouTube/Website link to summarize & ask questions.',
-      'Build a day-by-day Exam Study Roadmap tailored to your subject and exam date.'
-    ]
+    description: 'Chat with StudyBot, generate 3D flashcards and quizzes, analyze PDFs, Word docs, photos, YouTube or website links, and build exam study plans.'
   },
   {
     id: 'planner',
-    title: 'Planner, Calendar & Badges',
-    subtitle: 'Stay organized and earn study milestones',
+    target: 'nav-planner',
+    placement: 'right',
+    title: 'Planner & Tasks',
+    route: '/planner',
     icon: CalendarCheck,
     color: '#10B981',
-    route: '/planner',
-    points: [
-      'Organize homework in the 3-column Kanban board (To Do, In Progress, Done).',
-      'Track upcoming exams and deadlines on the Study Calendar.',
-      'Keep your daily streak alive to unlock Student Achievements & Badges!'
-    ]
+    description: 'Organize assignments in the Kanban board (To Do, In Progress, Done), track exam dates on the calendar, and save study notes.'
+  },
+  {
+    id: 'pomodoro',
+    target: 'header-pomodoro',
+    placement: 'bottom',
+    title: 'Focus Pomodoro Timer',
+    route: '/dashboard',
+    icon: Clock,
+    color: '#6366F1',
+    description: 'Start or pause a 25-minute focus timer from anywhere in the app. Completed sessions automatically add to your Focus Hours, XP, and Weekly Chart.'
+  },
+  {
+    id: 'badges',
+    target: 'header-streak',
+    placement: 'bottom',
+    title: 'Daily Streak & Achievements',
+    route: '/dashboard',
+    icon: Trophy,
+    color: '#F59E0B',
+    description: 'Your daily study streak is tracked automatically every day you study. Open Achievements & Badges in the sidebar to track your unlocked milestones.'
   }
 ]
 
 export default function StudyClubTourModal({ isOpen, onClose }) {
   const [stepIndex, setStepIndex] = useState(0)
+  const [targetRect, setTargetRect] = useState(null)
   const navigate = useNavigate()
+
+  const step = TOUR_STEPS[stepIndex]
+
+  useEffect(() => {
+    if (!isOpen) return
+
+    const updatePosition = () => {
+      const el = document.querySelector(`[data-tour="${step.target}"]`)
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' })
+        const r = el.getBoundingClientRect()
+        setTargetRect({
+          top: r.top,
+          left: r.left,
+          width: r.width,
+          height: r.height,
+          right: r.right,
+          bottom: r.bottom
+        })
+      } else {
+        setTargetRect(null)
+      }
+    }
+
+    const timer = setTimeout(updatePosition, 80)
+    window.addEventListener('resize', updatePosition)
+    window.addEventListener('scroll', updatePosition, true)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('resize', updatePosition)
+      window.removeEventListener('scroll', updatePosition, true)
+    }
+  }, [isOpen, stepIndex, step.target])
 
   if (!isOpen) return null
 
-  const step = TOUR_STEPS[stepIndex]
   const Icon = step.icon
   const isLast = stepIndex === TOUR_STEPS.length - 1
 
@@ -95,123 +123,154 @@ export default function StudyClubTourModal({ isOpen, onClose }) {
     onClose()
   }
 
-  const handleOpenFeature = () => {
-    navigate(step.route)
-    handleClose()
+  const handleNext = () => {
+    if (isLast) {
+      handleClose()
+    } else {
+      const nextStep = TOUR_STEPS[stepIndex + 1]
+      setStepIndex(i => i + 1)
+      if (nextStep?.route) navigate(nextStep.route)
+    }
+  }
+
+  const handleBack = () => {
+    if (stepIndex > 0) {
+      const prevStep = TOUR_STEPS[stepIndex - 1]
+      setStepIndex(i => i - 1)
+      if (prevStep?.route) navigate(prevStep.route)
+    }
+  }
+
+  // Compute safe popover coordinates near the highlighted element
+  const cardWidth = Math.min(360, typeof window !== 'undefined' ? window.innerWidth - 32 : 360)
+  let cardTop = 100
+  let cardLeft = 24
+
+  if (targetRect && typeof window !== 'undefined') {
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+
+    if (step.placement === 'right' && targetRect.right + 18 + cardWidth < vw - 16) {
+      cardLeft = targetRect.right + 18
+      cardTop = Math.max(16, Math.min(targetRect.top - 12, vh - 270))
+    } else {
+      cardLeft = Math.max(16, Math.min(targetRect.left + targetRect.width / 2 - cardWidth / 2, vw - cardWidth - 16))
+      const belowTop = targetRect.bottom + 16
+      cardTop = belowTop + 250 < vh ? belowTop : Math.max(16, targetRect.top - 250)
+    }
   }
 
   return (
-    <div className="modal-overlay" onClick={handleClose} style={{ zIndex: 1200 }}>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 1400, pointerEvents: 'auto' }}>
+      {/* Spotlight Highlight Box (casts dark overlay everywhere else) */}
+      {targetRect ? (
+        <div
+          style={{
+            position: 'fixed',
+            top: targetRect.top - 6,
+            left: targetRect.left - 6,
+            width: targetRect.width + 12,
+            height: targetRect.height + 12,
+            borderRadius: 14,
+            border: '2.5px solid #EC4899',
+            boxShadow: '0 0 0 9999px rgba(15, 23, 42, 0.58), 0 0 24px rgba(236, 72, 153, 0.55)',
+            pointerEvents: 'none',
+            transition: 'all 0.28s cubic-bezier(0.4, 0, 0.2, 1)'
+          }}
+        />
+      ) : (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.58)' }} />
+      )}
+
+      {/* Positioned Explanation Popover */}
       <div
-        className="modal-content"
-        onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: 560, padding: '1.75rem' }}
+        className="card"
+        style={{
+          position: 'fixed',
+          top: cardTop,
+          left: cardLeft,
+          width: cardWidth,
+          padding: '1.25rem 1.35rem',
+          background: 'var(--bg-card-solid)',
+          border: '1px solid var(--border)',
+          boxShadow: 'var(--shadow-lg)',
+          zIndex: 1402,
+          transition: 'top 0.25s ease, left 0.25s ease'
+        }}
       >
-        {/* Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--accent-soft)', color: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Compass size={18} />
-            </div>
-            <div>
-              <div style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--accent)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                StudyClub Tour • Step {stepIndex + 1} of {TOUR_STEPS.length}
-              </div>
-              <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                Quick walkthrough of your essential tools
-              </div>
-            </div>
-          </div>
-          <button type="button" onClick={handleClose} style={{ color: 'var(--text-muted)', padding: 4 }} title="Skip tour">
-            <X size={18} />
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+          <span className="badge badge-pink" style={{ fontSize: '0.7rem', fontWeight: 800 }}>
+            Feature {stepIndex + 1} of {TOUR_STEPS.length}
+          </span>
+          <button
+            type="button"
+            onClick={handleClose}
+            style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 4, fontSize: '0.76rem', fontWeight: 600 }}
+            title="Skip Tour"
+          >
+            Skip Tour <X size={15} />
           </button>
         </div>
 
-        {/* Step Card */}
-        <div
-          style={{
-            padding: '1.35rem',
-            borderRadius: 'var(--radius-md)',
-            background: 'var(--gradient-soft)',
-            border: '1px solid var(--border)',
-            marginBottom: '1.25rem'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-            <div
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: 12,
-                background: step.color,
-                color: 'white',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-                boxShadow: 'var(--shadow-sm)'
-              }}
-            >
-              <Icon size={22} />
-            </div>
-            <div>
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0 }}>{step.title}</h3>
-              <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginTop: 2 }}>{step.subtitle}</div>
-            </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+          <div
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: 10,
+              background: step.color,
+              color: 'white',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0
+            }}
+          >
+            <Icon size={20} />
           </div>
-
-          <ul style={{ margin: 0, paddingLeft: '1.25rem', display: 'grid', gap: 8, fontSize: '0.88rem', color: 'var(--text-primary)', lineHeight: 1.55 }}>
-            {step.points.map((pt, i) => (
-              <li key={i}>{pt}</li>
-            ))}
-          </ul>
+          <h3 style={{ fontSize: '1.08rem', fontWeight: 800, margin: 0 }}>{step.title}</h3>
         </div>
 
+        <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.55, margin: '0 0 14px' }}>
+          {step.description}
+        </p>
+
         {/* Step Dots */}
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginBottom: '1.25rem' }}>
+        <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
           {TOUR_STEPS.map((s, idx) => (
             <button
               key={s.id}
               type="button"
-              onClick={() => setStepIndex(idx)}
+              onClick={() => {
+                setStepIndex(idx)
+                if (s.route) navigate(s.route)
+              }}
               style={{
-                width: idx === stepIndex ? 24 : 8,
-                height: 8,
+                width: idx === stepIndex ? 22 : 7,
+                height: 7,
                 borderRadius: 99,
                 background: idx === stepIndex ? 'var(--accent)' : 'var(--border-strong)',
                 transition: 'all 0.2s ease'
               }}
-              aria-label={`Go to step ${idx + 1}`}
+              aria-label={`Step ${idx + 1}`}
             />
           ))}
         </div>
 
-        {/* Footer Controls */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-          <button type="button" onClick={handleOpenFeature} className="btn btn-ghost" style={{ fontSize: '0.82rem', padding: '7px 12px' }}>
-            Open {step.title.split(' ')[0]} <ArrowRight size={14} />
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <button type="button" onClick={handleClose} className="btn btn-ghost" style={{ fontSize: '0.8rem', padding: '6px 10px' }}>
+            Skip
           </button>
 
           <div style={{ display: 'flex', gap: 8 }}>
-            {stepIndex > 0 ? (
-              <button type="button" onClick={() => setStepIndex(i => i - 1)} className="btn btn-secondary">
-                <ArrowLeft size={15} /> Back
-              </button>
-            ) : (
-              <button type="button" onClick={handleClose} className="btn btn-secondary">
-                Skip
+            {stepIndex > 0 && (
+              <button type="button" onClick={handleBack} className="btn btn-secondary" style={{ fontSize: '0.8rem', padding: '7px 12px' }}>
+                <ArrowLeft size={14} /> Back
               </button>
             )}
-
-            {!isLast ? (
-              <button type="button" onClick={() => setStepIndex(i => i + 1)} className="btn btn-primary">
-                Next <ArrowRight size={15} />
-              </button>
-            ) : (
-              <button type="button" onClick={handleClose} className="btn btn-primary">
-                Start Studying!
-              </button>
-            )}
+            <button type="button" onClick={handleNext} className="btn btn-primary" style={{ fontSize: '0.8rem', padding: '7px 14px' }}>
+              {isLast ? 'Finish Tour' : 'Next'} {!isLast && <ArrowRight size={14} />}
+            </button>
           </div>
         </div>
       </div>

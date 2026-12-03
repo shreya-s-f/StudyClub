@@ -197,6 +197,7 @@ export default function AppLayout() {
 
               <NavLink
                 to="/dashboard"
+                data-tour="nav-dashboard"
                 style={({ isActive }) => ({
                   display: 'flex',
                   alignItems: 'center',
@@ -215,6 +216,7 @@ export default function AppLayout() {
 
               <NavLink
                 to="/clubs"
+                data-tour="nav-clubs"
                 style={({ isActive }) => ({
                   display: 'flex',
                   alignItems: 'center',
@@ -233,6 +235,7 @@ export default function AppLayout() {
 
               <NavLink
                 to="/ai"
+                data-tour="nav-ai"
                 style={({ isActive }) => ({
                   display: 'flex',
                   alignItems: 'center',
@@ -251,6 +254,7 @@ export default function AppLayout() {
 
               <NavLink
                 to="/planner"
+                data-tour="nav-planner"
                 style={({ isActive }) => ({
                   display: 'flex',
                   alignItems: 'center',
@@ -287,6 +291,7 @@ export default function AppLayout() {
 
               <button
                 type="button"
+                data-tour="nav-badges"
                 onClick={() => setShowBadgesModal(true)}
                 style={{
                   display: 'flex',
@@ -448,7 +453,7 @@ export default function AppLayout() {
             )}
 
             {/* Persistent Mini Pomodoro Widget */}
-            <div style={{
+            <div data-tour="header-pomodoro" style={{
               display: 'flex',
               alignItems: 'center',
               gap: 10,
@@ -499,7 +504,7 @@ export default function AppLayout() {
             )}
 
             {/* Streak Badge */}
-            <div style={{
+            <div data-tour="header-streak" style={{
               display: 'flex',
               alignItems: 'center',
               gap: 6,
