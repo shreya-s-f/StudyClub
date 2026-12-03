@@ -39,6 +39,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
   const [announcements, setAnnouncements] = useState([])
+  const [showTour, setShowTour] = useState(false)
 
   const refreshAnnouncements = useCallback(async () => {
     if (!getAuthToken()) {
@@ -166,8 +167,23 @@ export function AuthProvider({ children }) {
     setAuthToken(data.token)
     setUser(data.user)
     safeStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(data.user))
+    if (data.user?.role !== 'admin') {
+      const doneKey = `studyclub_tour_done_${data.user.id}`
+      if (!safeStorage.getItem(doneKey)) {
+        setShowTour(true)
+      }
+    }
     await refreshAnnouncements()
     return data.user
+  }
+
+  const openTour = () => setShowTour(true)
+
+  const dismissTour = () => {
+    setShowTour(false)
+    if (user?.id) {
+      safeStorage.setItem(`studyclub_tour_done_${user.id}`, 'true')
+    }
   }
 
   const login = async ({ identifier, email, password, asAdmin = false }) => {
@@ -188,6 +204,7 @@ export function AuthProvider({ children }) {
     safeStorage.removeItem(STORAGE_KEYS.CURRENT_USER)
     setUser(null)
     setAnnouncements([])
+    setShowTour(false)
   }
 
   const updateUserProfile = async (updates) => {
@@ -212,7 +229,10 @@ export function AuthProvider({ children }) {
         hasRegisteredUsers,
         checkUsernameAvailability,
         announcements,
-        refreshAnnouncements
+        refreshAnnouncements,
+        showTour,
+        openTour,
+        dismissTour
       }}
     >
       {children}

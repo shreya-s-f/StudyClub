@@ -1,10 +1,15 @@
 import initSqlJs from 'sql.js/dist/sql-wasm-inline.js'
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import bcrypt from 'bcryptjs'
 
-const defaultDbPath = process.env.VERCEL ? '/tmp/studyclub.db' : './data/studyclub.db'
-const dbFilePath = path.resolve(process.cwd(), process.env.DB_PATH || defaultDbPath)
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const serverRoot = path.resolve(__dirname, '..')
+const defaultDbPath = process.env.VERCEL ? '/tmp/studyclub.db' : path.join(serverRoot, 'data', 'studyclub.db')
+const dbFilePath = process.env.DB_PATH
+  ? path.resolve(serverRoot, process.env.DB_PATH)
+  : defaultDbPath
 fs.mkdirSync(path.dirname(dbFilePath), { recursive: true })
 
 // Load sql.js with inline WASM (no external .wasm file resolution needed on Vercel)

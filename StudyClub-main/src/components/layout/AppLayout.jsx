@@ -28,10 +28,11 @@ import { useTheme } from '../../contexts/ThemeContext'
 import { usePomodoro } from '../../contexts/PomodoroContext'
 import { useClub } from '../../contexts/ClubContext'
 import BadgesModal from '../BadgesModal'
+import StudyClubTourModal from '../StudyClubTourModal'
 import Footer from './Footer'
 
 export default function AppLayout() {
-  const { user, logout, announcements } = useAuth()
+  const { user, logout, announcements, showTour, openTour, dismissTour } = useAuth()
   const { theme, toggleTheme } = useTheme()
   const { formattedTime, isRunning, toggleTimer, resetTimer, mode } = usePomodoro()
   const { activeClub } = useClub()
@@ -484,6 +485,19 @@ export default function AppLayout() {
               </button>
             </div>
 
+            {/* Quick Tour Button for Students */}
+            {user?.role !== 'admin' && (
+              <button
+                type="button"
+                onClick={openTour}
+                className="btn btn-ghost"
+                style={{ fontSize: '0.8rem', padding: '6px 10px' }}
+                title="Take StudyClub Feature Tour"
+              >
+                Tour
+              </button>
+            )}
+
             {/* Streak Badge */}
             <div style={{
               display: 'flex',
@@ -623,6 +637,7 @@ export default function AppLayout() {
 
       {/* ── MODALS ── */}
       <BadgesModal isOpen={showBadgesModal} onClose={() => setShowBadgesModal(false)} />
+      <StudyClubTourModal isOpen={showTour} onClose={dismissTour} />
     </div>
   )
 }
