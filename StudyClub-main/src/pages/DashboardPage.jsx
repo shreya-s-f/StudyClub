@@ -61,7 +61,7 @@ function getTimePeriod() {
 
 export default function DashboardPage() {
   const { user } = useAuth()
-  const { formattedTime, isRunning, toggleTimer, resetTimer, mode, switchMode, soundTrack, setSoundTrack } = usePomodoro()
+  const { formattedTime, isRunning, toggleTimer, resetTimer, mode, startFocusSession, soundTrack, setSoundTrack } = usePomodoro()
   const { clubs, setActiveClub } = useClub()
   const navigate = useNavigate()
 
@@ -331,8 +331,8 @@ export default function DashboardPage() {
 
       {/* ── QUICK ACTIONS BAR ── */}
       <div style={{ display: 'flex', gap: 12, overflowX: 'auto', paddingBottom: 4 }}>
-        <button type="button" onClick={() => switchMode('work')} className="btn btn-primary">
-          <Play size={16} /> Start 25m Focus
+        <button type="button" onClick={startFocusSession} className="btn btn-primary">
+          <Play size={16} /> {isRunning && mode === 'work' ? 'Focus Running...' : 'Start 25m Focus'}
         </button>
         <button type="button" onClick={() => setShowTaskModal(true)} className="btn btn-secondary">
           <Plus size={16} /> Add Task
