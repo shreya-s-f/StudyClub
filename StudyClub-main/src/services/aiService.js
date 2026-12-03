@@ -216,27 +216,90 @@ Would you like me to generate a 5-question Quiz or a set of Flashcards on this e
     ]
   },
 
-  async summarizeNote(noteText) {
-    const prompt = `Summarize the following study note into: 1. Key Summary (3 bullet points), 2. Key Terms, 3. Actionable Review Steps.\n\nText:\n"${noteText}"`
-    const apiResult = await callGeminiAPI(prompt)
+  async summarizeNote(noteText, meta = {}) {
+    const cleanText = String(noteText || '').trim()
+    const title = meta.title || 'Your Study Material'
+    const prompt = meta.imageBase64
+      ? `Summarize this uploaded study photo ("${title}") in very simple English: 1. Simple Summary (3-4 bullets), 2. Key Terms Explained Simply, 3. Simple Real-Life Example, 4. Actionable Review Steps.${cleanText ? `\nNotes: "${cleanText}"` : ''}`
+      : `Summarize the following material ("${title}") in very simple English into: 1. Simple Summary (3-4 bullet points), 2. Key Terms Explained Simply, 3. Simple Real-Life Example, 4. Actionable Review Steps.\n\nContent:\n"${cleanText.slice(0, 14000)}"`
+
+    const inlineImage = meta.imageBase64 && meta.mimeType ? { data: meta.imageBase64, mimeType: meta.mimeType } : null
+    const apiResult = await callGeminiAPI(prompt, '', inlineImage)
     if (apiResult) return apiResult
 
-    // Local Fallback Summarizer Engine
-    return `### 📝 Smart Summary & Key Takeaways
+    if (meta.fileType === 'image' && !cleanText) {
+      return `### 📝 Summary of Photo: **${title}**
 
-#### Key Bullet Summary:
-- **Core Theme**: Synthesizes fundamental principles and active study strategies.
-- **Critical Focus Area**: Concentrates on problem-solving mechanics and formula application.
-- **Outcome**: Equips learner with high-yield concepts required for exams and group projects.
+- You uploaded an image/photo (\`${title}\`).
+- To summarize a photo without an external Vision API key, type a few words or key text from the photo into the box on the left and click **Summarize**.
+- Or connect \`VITE_GEMINI_API_KEY\` for automatic image reading.`
+    }
 
-#### Key Terminology & Definitions:
-- **Active Recall**: Self-testing strategy to retrieve information from memory.
-- **State Vector / Function**: Mathematical representation of system parameters over time.
-- **Spaced Testing**: Distributing review sessions over expanding time intervals.
+    // Real extractive summarizer on the actual content
+    const plain = cleanText
+      .replace(/\$\$[\s\S]*?\$\$/g, ' [formula] ')
+      .replace(/\\\([\s\S]*?\\\)/g, ' [symbol] ')
+      .replace(/[#>*_`]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
 
-#### Action Plan:
-1. Review flashcards generated from these notes.
-2. Complete 1 focus Pomodoro session testing yourself without looking at solutions.`
+    const sentences = plain
+      .split(/\n+|(?<=[.!?])\s+/)
+      .map(s => s.trim())
+      .filter(s => s.length > 22)
+
+    const stopWords = new Set([
+      'about', 'after', 'again', 'against', 'among', 'because', 'before', 'being', 'between',
+      'could', 'during', 'every', 'first', 'found', 'great', 'having', 'other', 'should',
+      'since', 'small', 'still', 'study', 'their', 'there', 'these', 'thing', 'think',
+      'those', 'through', 'under', 'using', 'where', 'which', 'while', 'would', 'yours'
+    ])
+
+    const wordFreq = {}
+    for (const w of plain.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/)) {
+      if (w.length > 4 && !stopWords.has(w)) {
+        wordFreq[w] = (wordFreq[w] || 0) + 1
+      }
+    }
+
+    const topKeywords = Object.entries(wordFreq)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([w]) => w.charAt(0).toUpperCase() + w.slice(1))
+
+    const scoredSentences = sentences.map((s, idx) => {
+      const words = s.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/)
+      let score = idx === 0 ? 4 : 0
+      for (const w of words) {
+        if (wordFreq[w]) score += wordFreq[w]
+      }
+      if (/\b(is|means|defined as|important|key|because|causes|results)\b/i.test(s)) score += 2
+      return { s, idx, score: score / Math.max(6, Math.sqrt(words.length)) }
+    })
+
+    const bestBullets = scoredSentences
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 4)
+      .sort((a, b) => a.idx - b.idx)
+      .map(item => item.s)
+
+    return [
+      `### 📝 Simple Summary: **${title}**`,
+      '',
+      `#### Key Takeaways (In Simple Words)`,
+      ...(bestBullets.length > 0
+        ? bestBullets.map(b => `- ${b}`)
+        : [`- ${plain.slice(0, 260)}`]),
+      '',
+      `#### Main Topics & Terms Found`,
+      topKeywords.length > 0
+        ? `- **Focus Areas:** ${topKeywords.join(', ')}`
+        : `- **Focus Area:** Core concepts from ${title}`,
+      '',
+      `#### Next Study Steps`,
+      `1. Read the key takeaways above and explain them out loud in 2 simple sentences.`,
+      `2. Ask any follow-up question in the box below to clarify any tricky part!`
+    ].join('\n')
   },
 
   async generateStudyPlan(subject = 'General Exam', daysUntilExam = 7) {

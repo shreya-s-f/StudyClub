@@ -95,7 +95,12 @@ Try asking me:
 
   // Tab 4: Summarizer State
   const [summaryInput, setSummaryInput] = useState('')
+  const [summaryMeta, setSummaryMeta] = useState({ title: 'Lecture Notes', fileType: 'text', previewUrl: null, imageBase64: null, mimeType: null, sourceUrl: null })
+  const [summaryLinkInput, setSummaryLinkInput] = useState('')
+  const [summaryLinkLoading, setSummaryLinkLoading] = useState(false)
   const [summaryOutput, setSummaryOutput] = useState('')
+  const [summaryQuestion, setSummaryQuestion] = useState('')
+  const [summaryAnswer, setSummaryAnswer] = useState('')
   const [summaryLoading, setSummaryLoading] = useState(false)
 
   // Tab 5: Document Reader State
@@ -178,18 +183,105 @@ Try asking me:
     }
   }
 
-  // Summarizer
+  // Summarizer (supports Text, PDF, DOC/DOCX, Photo, YouTube & Website Links)
+  const handleSummaryFileUpload = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      const parsed = await readUploadedStudyFile(file)
+      setSummaryInput(parsed.content || '')
+      setSummaryMeta({
+        title: parsed.title,
+        fileType: parsed.fileType,
+        previewUrl: parsed.previewUrl || null,
+        imageBase64: parsed.imageBase64 || null,
+        mimeType: parsed.mimeType || null,
+        sourceUrl: null
+      })
+      setSummaryAnswer('')
+      if (parsed.emptyNotice) {
+        toast(parsed.emptyNotice)
+      } else {
+        setSummaryLoading(true)
+        try {
+          const result = await aiService.summarizeNote(parsed.content, parsed)
+          setSummaryOutput(result)
+          db.recordAiUsage()
+          toast.success(`Summarized "${parsed.title}"!`)
+        } finally {
+          setSummaryLoading(false)
+        }
+      }
+    } catch {
+      toast.error('Could not read the selected file.')
+    }
+  }
+
+  const handleSummaryFetchLink = async (e) => {
+    e.preventDefault()
+    if (!summaryLinkInput.trim() || summaryLinkLoading) return
+    setSummaryLinkLoading(true)
+    setSummaryAnswer('')
+    try {
+      const extracted = await db.extractUrlContent(summaryLinkInput.trim())
+      setSummaryInput(extracted.content || '')
+      setSummaryMeta({
+        title: extracted.title,
+        fileType: extracted.kind,
+        previewUrl: null,
+        imageBase64: null,
+        mimeType: null,
+        sourceUrl: extracted.sourceUrl
+      })
+      setSummaryLoading(true)
+      const result = await aiService.summarizeNote(extracted.content, { title: extracted.title, fileType: extracted.kind })
+      setSummaryOutput(result)
+      db.recordAiUsage()
+      toast.success(`Summarized "${extracted.title}"!`)
+    } catch (err) {
+      toast.error(err.message || 'Could not fetch that URL')
+    } finally {
+      setSummaryLinkLoading(false)
+      setSummaryLoading(false)
+    }
+  }
+
   const handleSummarize = async (e) => {
     if (e) e.preventDefault()
-    if (!summaryInput.trim() || summaryLoading) return
+    if ((!summaryInput.trim() && !summaryMeta.imageBase64) || summaryLoading) return
     setSummaryLoading(true)
+    setSummaryAnswer('')
     try {
-      const result = await aiService.summarizeNote(summaryInput)
+      const result = await aiService.summarizeNote(summaryInput, summaryMeta)
       setSummaryOutput(result)
       db.recordAiUsage()
       toast.success('Summary generated!')
-    } catch (err) {
-      toast.error('Failed to summarize text')
+    } catch {
+      toast.error('Failed to summarize material')
+    } finally {
+      setSummaryLoading(false)
+    }
+  }
+
+  const handleSummaryQuestion = async (e) => {
+    e.preventDefault()
+    if (!summaryQuestion.trim() || summaryLoading) return
+    setSummaryLoading(true)
+    try {
+      const ans = await aiService.answerDocumentQuestion({
+        title: summaryMeta.title || 'Study Material',
+        content: summaryInput,
+        question: summaryQuestion.trim(),
+        imageBase64: summaryMeta.imageBase64,
+        mimeType: summaryMeta.mimeType,
+        fileType: summaryMeta.fileType
+      })
+      setSummaryAnswer(ans)
+      setSummaryQuestion('')
+      db.recordAiUsage()
+    } catch {
+      toast.error('Could not answer question')
     } finally {
       setSummaryLoading(false)
     }
@@ -634,35 +726,88 @@ Try asking me:
       {/* ── TAB 4: NOTE SUMMARIZER ── */}
       {activeTab === 'summarizer' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem' }}>
-          <div className="card" style={{ padding: '1.5rem' }}>
-            <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '1rem' }}>Paste Lecture Notes</h3>
+          <div className="card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0 }}>Add Notes, PDF, Doc, Photo, or Link</h3>
+              <label className="btn btn-secondary" style={{ fontSize: '0.76rem', padding: '6px 11px', cursor: 'pointer' }}>
+                <Upload size={14} /> Upload PDF / Doc / Photo
+                <input
+                  type="file"
+                  accept=".pdf,.doc,.docx,.txt,.md,.csv,.json,image/*"
+                  onChange={handleSummaryFileUpload}
+                  style={{ display: 'none' }}
+                />
+              </label>
+            </div>
+
+            <form onSubmit={handleSummaryFetchLink} style={{ display: 'flex', gap: 8 }}>
+              <input
+                className="input"
+                type="url"
+                placeholder="Or paste YouTube video / Website link (https://...)"
+                value={summaryLinkInput}
+                onChange={e => setSummaryLinkInput(e.target.value)}
+                style={{ fontSize: '0.84rem' }}
+              />
+              <button type="submit" disabled={summaryLinkLoading} className="btn btn-secondary" style={{ flexShrink: 0, fontSize: '0.8rem' }}>
+                <Link2 size={14} /> {summaryLinkLoading ? 'Fetching...' : 'Fetch Link'}
+              </button>
+            </form>
+
+            {summaryMeta.previewUrl && (
+              <div style={{ textAlign: 'center', background: 'var(--bg-primary)', borderRadius: 10, border: '1px solid var(--border)', padding: 8 }}>
+                <img src={summaryMeta.previewUrl} alt={summaryMeta.title} style={{ maxHeight: 140, maxWidth: '100%', borderRadius: 8, objectFit: 'contain' }} />
+              </div>
+            )}
+
             <textarea
               className="input"
-              rows={12}
-              placeholder="Paste raw textbook excerpt, lecture transcripts, or notes..."
+              rows={9}
+              placeholder="Paste raw textbook excerpt, lecture notes, or upload a file/link above..."
               value={summaryInput}
               onChange={e => setSummaryInput(e.target.value)}
+              style={{ flex: 1, resize: 'vertical', lineHeight: 1.55 }}
             />
             <button
               type="button"
               onClick={handleSummarize}
               disabled={summaryLoading}
               className="btn btn-primary"
-              style={{ marginTop: '1rem', width: '100%' }}
+              style={{ width: '100%' }}
             >
-              <Sparkles size={16} /> {summaryLoading ? 'Summarizing...' : 'Summarize Notes'}
+              <Sparkles size={16} /> {summaryLoading ? 'Summarizing...' : 'Summarize in Simple English'}
             </button>
           </div>
 
-          <div className="card" style={{ padding: '1.5rem', overflowY: 'auto' }}>
-            <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '1rem' }}>AI Summary & Key Takeaways</h3>
+          <div className="card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '0.9rem', maxHeight: 580, overflowY: 'auto' }}>
+            <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0 }}>AI Summary & Answers</h3>
             {summaryOutput ? (
-              <div className="ai-markdown" style={{ fontSize: '0.9rem', lineHeight: 1.65, padding: '0.25rem 0.5rem' }}>
-                <ReactMarkdown>{summaryOutput}</ReactMarkdown>
-              </div>
+              <>
+                <div className="ai-markdown" style={{ fontSize: '0.9rem', lineHeight: 1.65, padding: '0.25rem 0.4rem' }}>
+                  <ReactMarkdown>{summaryOutput}</ReactMarkdown>
+                </div>
+
+                {summaryAnswer && (
+                  <div className="ai-markdown" style={{ padding: '0.9rem 1.1rem', background: 'var(--bg-secondary)', borderRadius: 12, border: '1px solid var(--border-blue)', fontSize: '0.88rem' }}>
+                    <ReactMarkdown>{summaryAnswer}</ReactMarkdown>
+                  </div>
+                )}
+
+                <form onSubmit={handleSummaryQuestion} style={{ display: 'flex', gap: 8, marginTop: 'auto', paddingTop: 8 }}>
+                  <input
+                    className="input"
+                    placeholder="Ask a follow-up question about this..."
+                    value={summaryQuestion}
+                    onChange={e => setSummaryQuestion(e.target.value)}
+                  />
+                  <button type="submit" disabled={summaryLoading} className="btn btn-primary">
+                    <Send size={15} /> Ask
+                  </button>
+                </form>
+              </>
             ) : (
-              <div style={{ color: 'var(--text-muted)', fontSize: '0.875rem', fontStyle: 'italic' }}>
-                Summary output will appear here after clicking "Summarize Notes".
+              <div style={{ color: 'var(--text-muted)', fontSize: '0.875rem', fontStyle: 'italic', margin: 'auto', textAlign: 'center', lineHeight: 1.6 }}>
+                Upload a PDF, Word Doc, Photo, YouTube/Website link, or paste notes on the left to get a simple-English summary and ask questions.
               </div>
             )}
           </div>
