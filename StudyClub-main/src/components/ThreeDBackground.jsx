@@ -3,16 +3,16 @@ import { useTheme } from '../contexts/ThemeContext'
 
 // Light Pink, Pure White & Light Blue Palette Only
 const PALETTE = {
-  pinkSoft: 'rgba(251, 207, 232, 0.55)',
-  pinkGlow: 'rgba(249, 168, 212, 0.42)',
-  pinkStroke: 'rgba(244, 114, 182, 0.42)',
-  pinkFill: 'rgba(253, 242, 248, 0.72)',
-  blueSoft: 'rgba(186, 230, 253, 0.55)',
-  blueGlow: 'rgba(147, 197, 253, 0.42)',
-  blueStroke: 'rgba(96, 165, 250, 0.42)',
-  blueFill: 'rgba(240, 249, 255, 0.72)',
-  whitePure: 'rgba(255, 255, 255, 0.92)',
-  whiteSoft: 'rgba(255, 255, 255, 0.65)'
+  pinkSoft: 'rgba(251, 207, 232, 0.72)',
+  pinkGlow: 'rgba(244, 114, 182, 0.56)',
+  pinkStroke: 'rgba(236, 72, 153, 0.52)',
+  pinkFill: 'rgba(253, 242, 248, 0.84)',
+  blueSoft: 'rgba(186, 230, 253, 0.72)',
+  blueGlow: 'rgba(96, 165, 250, 0.56)',
+  blueStroke: 'rgba(56, 189, 248, 0.52)',
+  blueFill: 'rgba(240, 249, 255, 0.84)',
+  whitePure: 'rgba(255, 255, 255, 0.96)',
+  whiteSoft: 'rgba(255, 255, 255, 0.75)'
 }
 
 function drawSparkle(ctx, x, y, r, color) {
@@ -238,32 +238,48 @@ export default function ThreeDBackground() {
 
     // StudyClub floating objects (Books, Grad Caps, Knowledge Atoms, Flashcards)
     const studyItems = [
-      { kind: 'book', x: 0.14, y: 0.22, size: 36, speed: 0.85, phase: 0.2, depth: 1.0, tone: 'pink' },
-      { kind: 'atom', x: 0.85, y: 0.21, size: 42, speed: 0.7, phase: 1.4, depth: 1.2, tone: 'blue' },
-      { kind: 'cap', x: 0.83, y: 0.77, size: 34, speed: 0.9, phase: 2.7, depth: 1.1, tone: 'pink' },
-      { kind: 'card', x: 0.16, y: 0.79, size: 34, speed: 0.75, phase: 3.9, depth: 0.9, tone: 'blue' },
-      { kind: 'atom', x: 0.50, y: 0.16, size: 30, speed: 0.65, phase: 2.0, depth: 0.8, tone: 'pink' },
-      { kind: 'book', x: 0.49, y: 0.84, size: 30, speed: 0.8, phase: 4.8, depth: 0.85, tone: 'blue' }
+      { kind: 'book', x: 0.10, y: 0.18, size: 38, speed: 0.95, phase: 0.2, depth: 1.0, tone: 'pink' },
+      { kind: 'atom', x: 0.88, y: 0.18, size: 46, speed: 0.8, phase: 1.4, depth: 1.2, tone: 'blue' },
+      { kind: 'cap', x: 0.86, y: 0.79, size: 36, speed: 1.0, phase: 2.7, depth: 1.1, tone: 'pink' },
+      { kind: 'card', x: 0.12, y: 0.81, size: 36, speed: 0.85, phase: 3.9, depth: 0.95, tone: 'blue' },
+      { kind: 'atom', x: 0.50, y: 0.13, size: 34, speed: 0.75, phase: 2.0, depth: 0.85, tone: 'pink' },
+      { kind: 'book', x: 0.52, y: 0.86, size: 34, speed: 0.9, phase: 4.8, depth: 0.9, tone: 'blue' },
+      { kind: 'cap', x: 0.30, y: 0.32, size: 28, speed: 0.82, phase: 1.1, depth: 0.75, tone: 'blue' },
+      { kind: 'card', x: 0.71, y: 0.36, size: 30, speed: 0.88, phase: 2.5, depth: 0.8, tone: 'pink' },
+      { kind: 'book', x: 0.28, y: 0.66, size: 30, speed: 0.78, phase: 5.2, depth: 0.8, tone: 'pink' },
+      { kind: 'atom', x: 0.70, y: 0.64, size: 32, speed: 0.72, phase: 0.7, depth: 0.9, tone: 'blue' },
+      { kind: 'card', x: 0.92, y: 0.48, size: 28, speed: 0.92, phase: 3.3, depth: 0.85, tone: 'pink' },
+      { kind: 'cap', x: 0.06, y: 0.50, size: 28, speed: 0.86, phase: 4.1, depth: 0.85, tone: 'blue' }
     ]
 
     // Collaborative Study Constellation Nodes (Light Pink, White, Light Blue)
-    const nodes = Array.from({ length: 34 }, (_, i) => ({
+    const nodes = Array.from({ length: 58 }, (_, i) => ({
       x: Math.random() * 1.1 - 0.05,
       y: Math.random() * 1.1 - 0.05,
-      vx: (Math.random() - 0.5) * 0.00028,
-      vy: (Math.random() - 0.5) * 0.00028,
-      r: Math.random() * 3.2 + 2.2,
+      vx: (Math.random() - 0.5) * 0.00042,
+      vy: (Math.random() - 0.5) * 0.00042,
+      r: Math.random() * 3.5 + 2.4,
       tone: i % 3 === 0 ? 'pink' : i % 3 === 1 ? 'blue' : 'white',
-      sparkle: i % 5 === 0
+      sparkle: i % 3 === 0
+    }))
+
+    // Rising Pastel Study Micro-Sparkles
+    const risers = Array.from({ length: 26 }, (_, i) => ({
+      x: Math.random(),
+      y: Math.random(),
+      vy: 0.00045 + Math.random() * 0.0005,
+      r: Math.random() * 4 + 2,
+      sway: Math.random() * Math.PI * 2,
+      tone: i % 3 === 0 ? 'pink' : i % 3 === 1 ? 'blue' : 'white'
     }))
 
     // Soft Floating Bokeh Orbs (White, Light Pink, Light Blue)
-    const orbs = Array.from({ length: 10 }, (_, i) => ({
+    const orbs = Array.from({ length: 14 }, (_, i) => ({
       x: Math.random(),
       y: Math.random(),
-      r: 90 + (i % 4) * 55,
-      speed: 0.25 + (i % 3) * 0.12,
-      phase: i * 0.9,
+      r: 105 + (i % 4) * 60,
+      speed: 0.32 + (i % 3) * 0.14,
+      phase: i * 0.8,
       tone: i % 3 === 0 ? 'pink' : i % 3 === 1 ? 'blue' : 'white'
     }))
 
@@ -331,12 +347,12 @@ export default function ThreeDBackground() {
           const dx = a.sx - b.sx
           const dy = a.sy - b.sy
           const dist = Math.hypot(dx, dy)
-          if (dist < 155) {
-            const alpha = (1 - dist / 155) * (theme === 'dark' ? 0.2 : 0.34)
+          if (dist < 175) {
+            const alpha = (1 - dist / 175) * (theme === 'dark' ? 0.26 : 0.42)
             ctx.strokeStyle = (i + j) % 2 === 0
-              ? `rgba(249, 168, 212, ${alpha})`
-              : `rgba(147, 197, 253, ${alpha})`
-            ctx.lineWidth = 1.1
+              ? `rgba(244, 114, 182, ${alpha})`
+              : `rgba(96, 165, 250, ${alpha})`
+            ctx.lineWidth = 1.2
             ctx.beginPath()
             ctx.moveTo(a.sx, a.sy)
             ctx.lineTo(b.sx, b.sy)
@@ -363,11 +379,24 @@ export default function ThreeDBackground() {
         }
       }
 
+      // 3b. Rising Pastel Micro-Sparkles
+      for (const r of risers) {
+        r.y -= r.vy
+        if (r.y < -0.05) {
+          r.y = 1.05
+          r.x = Math.random()
+        }
+        const rx = r.x * width + Math.sin(time * 1.4 + r.sway) * 18 + mouse.x * 14
+        const ry = r.y * height + mouse.y * 14
+        const col = r.tone === 'pink' ? PALETTE.pinkGlow : r.tone === 'blue' ? PALETTE.blueGlow : PALETTE.whitePure
+        drawSparkle(ctx, rx, ry, r.r * 1.8, col)
+      }
+
       // 4. Floating StudyClub Icons (Open Books, Grad Caps, Knowledge Atoms, Flashcards)
       for (const item of studyItems) {
-        const floatX = Math.cos(time * item.speed * 0.6 + item.phase) * 10
-        const floatY = Math.sin(time * item.speed + item.phase) * 14
-        const tilt = Math.sin(time * item.speed * 0.7 + item.phase) * 0.14
+        const floatX = Math.cos(time * item.speed * 0.7 + item.phase) * 16
+        const floatY = Math.sin(time * item.speed * 1.1 + item.phase) * 20
+        const tilt = Math.sin(time * item.speed * 0.8 + item.phase) * 0.18
         const ix = item.x * width + floatX + mouse.x * 26 * item.depth
         const iy = item.y * height + floatY + mouse.y * 26 * item.depth
 
