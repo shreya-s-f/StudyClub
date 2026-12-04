@@ -1,59 +1,204 @@
 import { useEffect, useRef } from 'react'
 import { useTheme } from '../contexts/ThemeContext'
 
-// 3D Geometry helpers for rotating study crystals & orbital quantum rings
-const OCTAHEDRON_VERTICES = [
-  [0, 1.3, 0],
-  [1, 0, 0],
-  [0, 0, 1],
-  [-1, 0, 0],
-  [0, 0, -1],
-  [0, -1.3, 0]
-]
+// Light Pink, Pure White & Light Blue Palette Only
+const PALETTE = {
+  pinkSoft: 'rgba(251, 207, 232, 0.55)',
+  pinkGlow: 'rgba(249, 168, 212, 0.42)',
+  pinkStroke: 'rgba(244, 114, 182, 0.42)',
+  pinkFill: 'rgba(253, 242, 248, 0.72)',
+  blueSoft: 'rgba(186, 230, 253, 0.55)',
+  blueGlow: 'rgba(147, 197, 253, 0.42)',
+  blueStroke: 'rgba(96, 165, 250, 0.42)',
+  blueFill: 'rgba(240, 249, 255, 0.72)',
+  whitePure: 'rgba(255, 255, 255, 0.92)',
+  whiteSoft: 'rgba(255, 255, 255, 0.65)'
+}
 
-const OCTAHEDRON_EDGES = [
-  [0, 1], [0, 2], [0, 3], [0, 4],
-  [5, 1], [5, 2], [5, 3], [5, 4],
-  [1, 2], [2, 3], [3, 4], [4, 1]
-]
+function drawSparkle(ctx, x, y, r, color) {
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.fillStyle = color
+  ctx.beginPath()
+  for (let i = 0; i < 4; i++) {
+    const angle = (i * Math.PI) / 2
+    ctx.lineTo(Math.cos(angle) * r, Math.sin(angle) * r)
+    ctx.lineTo(Math.cos(angle + Math.PI / 4) * (r * 0.28), Math.sin(angle + Math.PI / 4) * (r * 0.28))
+  }
+  ctx.closePath()
+  ctx.fill()
+  ctx.restore()
+}
 
-const CUBE_VERTICES = [
-  [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
-  [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]
-]
+function drawOpenBook(ctx, x, y, size, tilt, tone) {
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.rotate(tilt)
 
-const CUBE_EDGES = [
-  [0, 1], [1, 2], [2, 3], [3, 0],
-  [4, 5], [5, 6], [6, 7], [7, 4],
-  [0, 4], [1, 5], [2, 6], [3, 7]
-]
+  const stroke = tone === 'pink' ? PALETTE.pinkStroke : PALETTE.blueStroke
+  const fill = tone === 'pink' ? PALETTE.pinkFill : PALETTE.blueFill
+  const w = size
+  const h = size * 0.68
 
-function rotate3D(point, rx, ry, rz) {
-  let [x, y, z] = point
+  // Soft outer glow
+  ctx.shadowColor = tone === 'pink' ? 'rgba(244, 114, 182, 0.25)' : 'rgba(96, 165, 250, 0.25)'
+  ctx.shadowBlur = 18
 
-  // Rotate X
-  const cosX = Math.cos(rx)
-  const sinX = Math.sin(rx)
-  const y1 = y * cosX - z * sinX
-  const z1 = y * sinX + z * cosX
-  y = y1
-  z = z1
+  // Left page
+  ctx.fillStyle = fill
+  ctx.strokeStyle = stroke
+  ctx.lineWidth = 1.6
+  ctx.beginPath()
+  ctx.moveTo(0, -h * 0.38)
+  ctx.quadraticCurveTo(-w * 0.52, -h * 0.58, -w, -h * 0.34)
+  ctx.lineTo(-w, h * 0.42)
+  ctx.quadraticCurveTo(-w * 0.52, h * 0.22, 0, h * 0.44)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
 
-  // Rotate Y
-  const cosY = Math.cos(ry)
-  const sinY = Math.sin(ry)
-  const x2 = x * cosY + z * sinY
-  const z2 = -x * sinY + z * cosY
-  x = x2
-  z = z2
+  // Right page
+  ctx.beginPath()
+  ctx.moveTo(0, -h * 0.38)
+  ctx.quadraticCurveTo(w * 0.52, -h * 0.58, w, -h * 0.34)
+  ctx.lineTo(w, h * 0.42)
+  ctx.quadraticCurveTo(w * 0.52, h * 0.22, 0, h * 0.44)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
 
-  // Rotate Z
-  const cosZ = Math.cos(rz)
-  const sinZ = Math.sin(rz)
-  const x3 = x * cosZ - y * sinZ
-  const y3 = x * sinZ + y * cosZ
+  // Subtle page lines
+  ctx.shadowBlur = 0
+  ctx.lineWidth = 1
+  for (let i = -1; i <= 1; i++) {
+    const ly = i * (h * 0.17)
+    ctx.beginPath()
+    ctx.moveTo(-w * 0.78, ly)
+    ctx.lineTo(-w * 0.22, ly + 2)
+    ctx.moveTo(w * 0.22, ly + 2)
+    ctx.lineTo(w * 0.78, ly)
+    ctx.stroke()
+  }
+  ctx.restore()
+}
 
-  return [x3, y3, z]
+function drawGradCap(ctx, x, y, size, tilt, tone) {
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.rotate(tilt)
+
+  const stroke = tone === 'pink' ? PALETTE.pinkStroke : PALETTE.blueStroke
+  const fill = tone === 'pink' ? PALETTE.pinkFill : PALETTE.blueFill
+
+  ctx.shadowColor = tone === 'pink' ? 'rgba(244, 114, 182, 0.22)' : 'rgba(96, 165, 250, 0.22)'
+  ctx.shadowBlur = 16
+  ctx.fillStyle = fill
+  ctx.strokeStyle = stroke
+  ctx.lineWidth = 1.6
+
+  // Mortarboard diamond top
+  ctx.beginPath()
+  ctx.moveTo(0, -size * 0.48)
+  ctx.lineTo(size * 0.95, 0)
+  ctx.lineTo(0, size * 0.48)
+  ctx.lineTo(-size * 0.95, 0)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+
+  // Cap base
+  ctx.beginPath()
+  ctx.moveTo(-size * 0.48, size * 0.24)
+  ctx.lineTo(-size * 0.48, size * 0.54)
+  ctx.quadraticCurveTo(0, size * 0.74, size * 0.48, size * 0.54)
+  ctx.lineTo(size * 0.48, size * 0.24)
+  ctx.stroke()
+
+  // Tassel
+  ctx.beginPath()
+  ctx.moveTo(size * 0.72, size * 0.12)
+  ctx.lineTo(size * 0.72, size * 0.62)
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.arc(size * 0.72, size * 0.66, 3.2, 0, Math.PI * 2)
+  ctx.fillStyle = stroke
+  ctx.fill()
+
+  ctx.restore()
+}
+
+function drawKnowledgeAtom(ctx, x, y, radius, time, tone) {
+  ctx.save()
+  ctx.translate(x, y)
+
+  const primary = tone === 'pink' ? PALETTE.pinkStroke : PALETTE.blueStroke
+  const secondary = tone === 'pink' ? PALETTE.blueStroke : PALETTE.pinkStroke
+
+  // Nucleus
+  const nucGrad = ctx.createRadialGradient(0, 0, 1, 0, 0, radius * 0.28)
+  nucGrad.addColorStop(0, PALETTE.whitePure)
+  nucGrad.addColorStop(1, primary)
+  ctx.fillStyle = nucGrad
+  ctx.beginPath()
+  ctx.arc(0, 0, radius * 0.22, 0, Math.PI * 2)
+  ctx.fill()
+
+  // 3 Orbiting Study Rings
+  for (let i = 0; i < 3; i++) {
+    ctx.save()
+    ctx.rotate((i * Math.PI) / 3 + time * 0.25)
+    ctx.strokeStyle = i % 2 === 0 ? primary : secondary
+    ctx.lineWidth = 1.35
+    ctx.beginPath()
+    ctx.ellipse(0, 0, radius, radius * 0.38, 0, 0, Math.PI * 2)
+    ctx.stroke()
+
+    // Orbiting spark
+    const angle = time * (1.2 + i * 0.35) + i * 2.1
+    const ex = Math.cos(angle) * radius
+    const ey = Math.sin(angle) * (radius * 0.38)
+    ctx.fillStyle = PALETTE.whitePure
+    ctx.beginPath()
+    ctx.arc(ex, ey, 3.4, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  ctx.restore()
+}
+
+function drawFlashcard(ctx, x, y, size, tilt, tone) {
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.rotate(tilt)
+
+  const w = size * 1.45
+  const h = size * 0.95
+  const stroke = tone === 'pink' ? PALETTE.pinkStroke : PALETTE.blueStroke
+  const fill = tone === 'pink' ? PALETTE.pinkFill : PALETTE.blueFill
+
+  ctx.shadowColor = tone === 'pink' ? 'rgba(244, 114, 182, 0.2)' : 'rgba(96, 165, 250, 0.2)'
+  ctx.shadowBlur = 14
+  ctx.fillStyle = fill
+  ctx.strokeStyle = stroke
+  ctx.lineWidth = 1.5
+
+  ctx.beginPath()
+  ctx.roundRect(-w / 2, -h / 2, w, h, 10)
+  ctx.fill()
+  ctx.stroke()
+
+  ctx.shadowBlur = 0
+  ctx.lineWidth = 1.1
+  ctx.beginPath()
+  ctx.moveTo(-w * 0.34, -h * 0.14)
+  ctx.lineTo(w * 0.34, -h * 0.14)
+  ctx.moveTo(-w * 0.34, h * 0.12)
+  ctx.lineTo(w * 0.16, h * 0.12)
+  ctx.stroke()
+
+  ctx.restore()
 }
 
 export default function ThreeDBackground() {
@@ -65,43 +210,60 @@ export default function ThreeDBackground() {
     if (!canvas) return
     const ctx = canvas.getContext('2d')
     let animationFrameId
-    let width = (canvas.width = window.innerWidth)
-    let height = (canvas.height = window.innerHeight)
+    let dpr = Math.min(window.devicePixelRatio || 1, 2)
+    let width = window.innerWidth
+    let height = window.innerHeight
 
-    const mouse = { x: 0, y: 0, targetX: 0, targetY: 0 }
-
-    const handleResize = () => {
-      if (!canvas) return
-      width = canvas.width = window.innerWidth
-      height = canvas.height = window.innerHeight
+    const syncSize = () => {
+      dpr = Math.min(window.devicePixelRatio || 1, 2)
+      width = window.innerWidth
+      height = window.innerHeight
+      canvas.width = Math.floor(width * dpr)
+      canvas.height = Math.floor(height * dpr)
+      canvas.style.width = `${width}px`
+      canvas.style.height = `${height}px`
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     }
 
+    syncSize()
+
+    const mouse = { x: 0, y: 0, targetX: 0, targetY: 0 }
     const handleMouseMove = (e) => {
       mouse.targetX = (e.clientX / width - 0.5) * 2
       mouse.targetY = (e.clientY / height - 0.5) * 2
     }
 
-    window.addEventListener('resize', handleResize)
+    window.addEventListener('resize', syncSize)
     window.addEventListener('mousemove', handleMouseMove)
 
-    // Floating 3D Knowledge Polyhedra (Atoms, Crystals, Study Cubes)
-    const shapes = [
-      { type: 'octa', x: 0.16, y: 0.22, z: 120, size: 58, rx: 0.4, ry: 0.2, rz: 0, vrX: 0.005, vrY: 0.008, color: 'pink', floatOffset: 0 },
-      { type: 'cube', x: 0.84, y: 0.20, z: 160, size: 50, rx: 0.8, ry: 0.5, rz: 0.2, vrX: 0.004, vrY: -0.006, color: 'blue', floatOffset: 1.5 },
-      { type: 'octa', x: 0.82, y: 0.78, z: 100, size: 64, rx: 0.2, ry: 0.9, rz: 0.4, vrX: -0.006, vrY: 0.005, color: 'pink', floatOffset: 3.1 },
-      { type: 'cube', x: 0.18, y: 0.80, z: 150, size: 46, rx: 0.5, ry: 0.3, rz: 0.7, vrX: 0.005, vrY: 0.006, color: 'blue', floatOffset: 4.2 },
-      { type: 'octa', x: 0.50, y: 0.46, z: 220, size: 74, rx: 0.3, ry: 0.6, rz: 0.1, vrX: 0.003, vrY: 0.004, color: 'blue', floatOffset: 2.3 }
+    // StudyClub floating objects (Books, Grad Caps, Knowledge Atoms, Flashcards)
+    const studyItems = [
+      { kind: 'book', x: 0.14, y: 0.22, size: 36, speed: 0.85, phase: 0.2, depth: 1.0, tone: 'pink' },
+      { kind: 'atom', x: 0.85, y: 0.21, size: 42, speed: 0.7, phase: 1.4, depth: 1.2, tone: 'blue' },
+      { kind: 'cap', x: 0.83, y: 0.77, size: 34, speed: 0.9, phase: 2.7, depth: 1.1, tone: 'pink' },
+      { kind: 'card', x: 0.16, y: 0.79, size: 34, speed: 0.75, phase: 3.9, depth: 0.9, tone: 'blue' },
+      { kind: 'atom', x: 0.50, y: 0.16, size: 30, speed: 0.65, phase: 2.0, depth: 0.8, tone: 'pink' },
+      { kind: 'book', x: 0.49, y: 0.84, size: 30, speed: 0.8, phase: 4.8, depth: 0.85, tone: 'blue' }
     ]
 
-    // Floating 3D Knowledge Particles
-    const particles = Array.from({ length: 42 }, (_, i) => ({
-      x: (Math.random() - 0.5) * 1600,
-      y: (Math.random() - 0.5) * 1000,
-      z: Math.random() * 600 + 80,
-      vx: (Math.random() - 0.5) * 0.45,
-      vy: (Math.random() - 0.5) * 0.45,
-      vz: (Math.random() - 0.5) * 0.35,
-      radius: Math.random() * 3.5 + 2,
+    // Collaborative Study Constellation Nodes (Light Pink, White, Light Blue)
+    const nodes = Array.from({ length: 34 }, (_, i) => ({
+      x: Math.random() * 1.1 - 0.05,
+      y: Math.random() * 1.1 - 0.05,
+      vx: (Math.random() - 0.5) * 0.00028,
+      vy: (Math.random() - 0.5) * 0.00028,
+      r: Math.random() * 3.2 + 2.2,
+      tone: i % 3 === 0 ? 'pink' : i % 3 === 1 ? 'blue' : 'white',
+      sparkle: i % 5 === 0
+    }))
+
+    // Soft Floating Bokeh Orbs (White, Light Pink, Light Blue)
+    const orbs = Array.from({ length: 10 }, (_, i) => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 90 + (i % 4) * 55,
+      speed: 0.25 + (i % 3) * 0.12,
+      phase: i * 0.9,
       tone: i % 3 === 0 ? 'pink' : i % 3 === 1 ? 'blue' : 'white'
     }))
 
@@ -109,91 +271,72 @@ export default function ThreeDBackground() {
 
     const render = () => {
       time += 0.016
-      mouse.x += (mouse.targetX - mouse.x) * 0.04
-      mouse.y += (mouse.targetY - mouse.y) * 0.04
+      mouse.x += (mouse.targetX - mouse.x) * 0.045
+      mouse.y += (mouse.targetY - mouse.y) * 0.045
 
       ctx.clearRect(0, 0, width, height)
 
-      const isDark = theme === 'dark'
-
-      // Soft Pastel Gradient Backdrop (Light Pink, White & Light Blue)
+      // 1. Radiant Light Pink -> Pure White -> Light Blue Backdrop
       const bgGrad = ctx.createLinearGradient(0, 0, width, height)
-      if (isDark) {
-        bgGrad.addColorStop(0, '#14111D')
-        bgGrad.addColorStop(0.5, '#191626')
-        bgGrad.addColorStop(1, '#121A2B')
+      if (theme === 'dark') {
+        bgGrad.addColorStop(0, '#1B1526')
+        bgGrad.addColorStop(0.5, '#191D2E')
+        bgGrad.addColorStop(1, '#132033')
       } else {
-        bgGrad.addColorStop(0, '#FFF1F7')
-        bgGrad.addColorStop(0.48, '#FFFFFF')
-        bgGrad.addColorStop(1, '#EBF5FF')
+        bgGrad.addColorStop(0, '#FFF2F8')
+        bgGrad.addColorStop(0.5, '#FFFFFF')
+        bgGrad.addColorStop(1, '#EDF7FF')
       }
       ctx.fillStyle = bgGrad
       ctx.fillRect(0, 0, width, height)
 
-      // Ambient 3D Aura Glows
-      const drawGlow = (cx, cy, r, color) => {
-        const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r)
-        g.addColorStop(0, color)
-        g.addColorStop(1, 'rgba(255,255,255,0)')
+      // 2. Soft Drifting Pastel Orbs (Light Pink, White, Light Blue)
+      for (const orb of orbs) {
+        const ox = orb.x * width + Math.sin(time * orb.speed + orb.phase) * 38 + mouse.x * 22
+        const oy = orb.y * height + Math.cos(time * orb.speed + orb.phase) * 32 + mouse.y * 22
+        const g = ctx.createRadialGradient(ox, oy, 0, ox, oy, orb.r)
+        if (orb.tone === 'pink') {
+          g.addColorStop(0, theme === 'dark' ? 'rgba(244, 114, 182, 0.14)' : 'rgba(251, 207, 232, 0.45)')
+        } else if (orb.tone === 'blue') {
+          g.addColorStop(0, theme === 'dark' ? 'rgba(96, 165, 250, 0.14)' : 'rgba(186, 230, 253, 0.48)')
+        } else {
+          g.addColorStop(0, theme === 'dark' ? 'rgba(255, 255, 255, 0.06)' : 'rgba(255, 255, 255, 0.85)')
+        }
+        g.addColorStop(1, 'rgba(255, 255, 255, 0)')
         ctx.fillStyle = g
         ctx.beginPath()
-        ctx.arc(cx, cy, r, 0, Math.PI * 2)
+        ctx.arc(ox, oy, orb.r, 0, Math.PI * 2)
         ctx.fill()
       }
 
-      drawGlow(
-        width * 0.18 + mouse.x * 30,
-        height * 0.22 + mouse.y * 30,
-        width * 0.34,
-        isDark ? 'rgba(244, 114, 182, 0.14)' : 'rgba(249, 168, 212, 0.32)'
-      )
-      drawGlow(
-        width * 0.82 - mouse.x * 30,
-        height * 0.78 - mouse.y * 30,
-        width * 0.36,
-        isDark ? 'rgba(56, 189, 248, 0.14)' : 'rgba(147, 197, 253, 0.34)'
-      )
-
-      const focalLength = 480
-
-      // Draw 3D Knowledge Particles & Constellation Links
-      const projectedParticles = particles.map((p) => {
-        p.x += p.vx
-        p.y += p.vy
-        p.z += p.vz
-
-        if (p.x > 850) p.x = -850
-        if (p.x < -850) p.x = 850
-        if (p.y > 550) p.y = -550
-        if (p.y < -550) p.y = 550
-        if (p.z > 700) p.z = 80
-        if (p.z < 80) p.z = 700
-
-        const px = p.x + mouse.x * 45
-        const py = p.y + mouse.y * 45
-        const scale = focalLength / (focalLength + p.z)
+      // 3. Collaborative Study Constellation (Peer Connections)
+      const projectedNodes = nodes.map((n) => {
+        n.x += n.vx
+        n.y += n.vy
+        if (n.x < -0.05) n.x = 1.05
+        if (n.x > 1.05) n.x = -0.05
+        if (n.y < -0.05) n.y = 1.05
+        if (n.y > 1.05) n.y = -0.05
         return {
-          sx: width / 2 + px * scale,
-          sy: height / 2 + py * scale,
-          scale,
-          p
+          sx: n.x * width + mouse.x * 18,
+          sy: n.y * height + mouse.y * 18,
+          n
         }
       })
 
-      // Subtle 3D constellation lines
-      for (let i = 0; i < projectedParticles.length; i++) {
-        for (let j = i + 1; j < projectedParticles.length; j++) {
-          const a = projectedParticles[i]
-          const b = projectedParticles[j]
+      for (let i = 0; i < projectedNodes.length; i++) {
+        for (let j = i + 1; j < projectedNodes.length; j++) {
+          const a = projectedNodes[i]
+          const b = projectedNodes[j]
           const dx = a.sx - b.sx
           const dy = a.sy - b.sy
-          const dist = Math.sqrt(dx * dx + dy * dy)
-          if (dist < 135) {
-            const alpha = (1 - dist / 135) * (isDark ? 0.18 : 0.24)
-            ctx.strokeStyle = i % 2 === 0
-              ? `rgba(244, 114, 182, ${alpha})`
-              : `rgba(96, 165, 250, ${alpha})`
-            ctx.lineWidth = 1
+          const dist = Math.hypot(dx, dy)
+          if (dist < 155) {
+            const alpha = (1 - dist / 155) * (theme === 'dark' ? 0.2 : 0.34)
+            ctx.strokeStyle = (i + j) % 2 === 0
+              ? `rgba(249, 168, 212, ${alpha})`
+              : `rgba(147, 197, 253, ${alpha})`
+            ctx.lineWidth = 1.1
             ctx.beginPath()
             ctx.moveTo(a.sx, a.sy)
             ctx.lineTo(b.sx, b.sy)
@@ -202,80 +345,40 @@ export default function ThreeDBackground() {
         }
       }
 
-      // Draw particles
-      for (const { sx, sy, scale, p } of projectedParticles) {
-        const r = Math.max(1.2, p.radius * scale * 1.4)
-        ctx.beginPath()
-        ctx.arc(sx, sy, r, 0, Math.PI * 2)
-        if (p.tone === 'pink') {
-          ctx.fillStyle = isDark ? 'rgba(244, 114, 182, 0.55)' : 'rgba(236, 72, 153, 0.42)'
-        } else if (p.tone === 'blue') {
-          ctx.fillStyle = isDark ? 'rgba(56, 189, 248, 0.55)' : 'rgba(56, 189, 248, 0.48)'
+      for (const { sx, sy, n } of projectedNodes) {
+        const color = n.tone === 'pink'
+          ? PALETTE.pinkGlow
+          : n.tone === 'blue'
+            ? PALETTE.blueGlow
+            : PALETTE.whitePure
+
+        if (n.sparkle) {
+          const pulse = 1 + Math.sin(time * 2.2 + n.x * 10) * 0.25
+          drawSparkle(ctx, sx, sy, n.r * 2.3 * pulse, color)
         } else {
-          ctx.fillStyle = isDark ? 'rgba(255, 255, 255, 0.4)' : 'rgba(255, 255, 255, 0.9)'
+          ctx.fillStyle = color
+          ctx.beginPath()
+          ctx.arc(sx, sy, n.r, 0, Math.PI * 2)
+          ctx.fill()
         }
-        ctx.fill()
       }
 
-      // Draw 3D Rotating Study Polyhedra + Quantum Orbital Rings
-      for (const s of shapes) {
-        s.rx += s.vrX
-        s.ry += s.vrY
+      // 4. Floating StudyClub Icons (Open Books, Grad Caps, Knowledge Atoms, Flashcards)
+      for (const item of studyItems) {
+        const floatX = Math.cos(time * item.speed * 0.6 + item.phase) * 10
+        const floatY = Math.sin(time * item.speed + item.phase) * 14
+        const tilt = Math.sin(time * item.speed * 0.7 + item.phase) * 0.14
+        const ix = item.x * width + floatX + mouse.x * 26 * item.depth
+        const iy = item.y * height + floatY + mouse.y * 26 * item.depth
 
-        const floatY = Math.sin(time * 1.1 + s.floatOffset) * 14
-        const cx = s.x * width + mouse.x * (220 / s.z) * 18
-        const cy = s.y * height + floatY + mouse.y * (220 / s.z) * 18
-
-        const verts = s.type === 'octa' ? OCTAHEDRON_VERTICES : CUBE_VERTICES
-        const edges = s.type === 'octa' ? OCTAHEDRON_EDGES : CUBE_EDGES
-
-        const projected = verts.map((v) => {
-          const [rx, ry, rz] = rotate3D(v, s.rx, s.ry, s.rz)
-          const pScale = focalLength / (focalLength + s.z + rz * s.size)
-          return [
-            cx + rx * s.size * pScale,
-            cy + ry * s.size * pScale
-          ]
-        })
-
-        const strokeColor = s.color === 'pink'
-          ? (isDark ? 'rgba(244, 114, 182, 0.38)' : 'rgba(236, 72, 153, 0.28)')
-          : (isDark ? 'rgba(56, 189, 248, 0.38)' : 'rgba(14, 165, 233, 0.28)')
-
-        ctx.strokeStyle = strokeColor
-        ctx.lineWidth = 1.6
-
-        ctx.beginPath()
-        for (const [a, b] of edges) {
-          ctx.moveTo(projected[a][0], projected[a][1])
-          ctx.lineTo(projected[b][0], projected[b][1])
-        }
-        ctx.stroke()
-
-        // Draw 3D tilted orbital ring around octahedrons (Quantum Study motif)
-        if (s.type === 'octa') {
-          ctx.save()
-          ctx.translate(cx, cy)
-          ctx.rotate(s.ry * 0.7)
-          ctx.scale(1, 0.36)
-          ctx.beginPath()
-          ctx.arc(0, 0, s.size * 1.45, 0, Math.PI * 2)
-          ctx.strokeStyle = s.color === 'pink'
-            ? (isDark ? 'rgba(56, 189, 248, 0.25)' : 'rgba(56, 189, 248, 0.22)')
-            : (isDark ? 'rgba(244, 114, 182, 0.25)' : 'rgba(244, 114, 182, 0.22)')
-          ctx.lineWidth = 1.2
-          ctx.stroke()
-          ctx.restore()
-        }
-
-        // Glow nodes on vertices
-        ctx.fillStyle = s.color === 'pink'
-          ? (isDark ? 'rgba(249, 168, 212, 0.65)' : 'rgba(236, 72, 153, 0.45)')
-          : (isDark ? 'rgba(125, 211, 252, 0.65)' : 'rgba(14, 165, 233, 0.45)')
-        for (const [px, py] of projected) {
-          ctx.beginPath()
-          ctx.arc(px, py, 2.5, 0, Math.PI * 2)
-          ctx.fill()
+        if (item.kind === 'book') {
+          drawOpenBook(ctx, ix, iy, item.size, tilt, item.tone)
+        } else if (item.kind === 'cap') {
+          drawGradCap(ctx, ix, iy, item.size, tilt, item.tone)
+        } else if (item.kind === 'atom') {
+          drawKnowledgeAtom(ctx, ix, iy, item.size, time + item.phase, item.tone)
+        } else if (item.kind === 'card') {
+          drawFlashcard(ctx, ix, iy, item.size, tilt, item.tone)
         }
       }
 
@@ -286,7 +389,7 @@ export default function ThreeDBackground() {
 
     return () => {
       cancelAnimationFrame(animationFrameId)
-      window.removeEventListener('resize', handleResize)
+      window.removeEventListener('resize', syncSize)
       window.removeEventListener('mousemove', handleMouseMove)
     }
   }, [theme])
@@ -294,13 +397,13 @@ export default function ThreeDBackground() {
   return (
     <canvas
       ref={canvasRef}
-      aria-hidden="true"
       style={{
         position: 'fixed',
-        inset: 0,
+        top: 0,
+        left: 0,
         width: '100vw',
         height: '100vh',
-        zIndex: 0,
+        zIndex: -1,
         pointerEvents: 'none'
       }}
     />
